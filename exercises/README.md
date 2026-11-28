@@ -12,11 +12,11 @@ Every Rugproof guide has a graded **Exercises** section in the guide itself, wit
 
 ## Start here: how to do an exercise
 
-Each workspace README has a **task card** for every exercise: the goal, the concept behind it, which function to edit, the rules the tests enforce (with the exact error each case must return), the command to run, what "done" means, and collapsed hints from a nudge to a bigger push. The cards are the quickest way to see what a test wants without reading the whole test file.
+Every exercise has a **task card**: a doc-comment block directly above its function in `starter/src/lib.rs` (the capstone's card is at the top of `capstone/src/lib.rs`). It gives the goal, the concept, what to implement, the rules the tests enforce (with the exact error each case must return), the command to run, what "done" means, and tiered hints. The card is the quickest way to see what a test wants without reading the whole test file.
 
 1. Pick a guide and `cd exercises/0N-...`. Make sure `cargo test -p starter --no-run` compiles (see [Windows setup](../README.md#windows-setup) if the linker is missing).
-2. Read the guide's section for the topic, then the task card for the exercise (for example 2.3 in `01-solana-foundations`).
-3. Open `starter/src/lib.rs` and replace the `todo!()` of that exercise. Do not edit `tests/` or `src/model.rs`.
+2. Read the guide's section for the topic, then the task card above the exercise's function (for example 2.3 in `01-solana-foundations`).
+3. Open `starter/src/lib.rs`, read the card above the exercise, and replace its `todo!()`. Do not edit `tests/` or `src/model.rs`.
 4. Run just that exercise: `cargo test -p starter l2_3` (the test names start with the exercise number).
 5. When it passes, run `cargo test -p starter` to include the property tests (`prop_*`), which try random and hostile inputs.
 6. Compare with `solutions/` only **after** your attempt.

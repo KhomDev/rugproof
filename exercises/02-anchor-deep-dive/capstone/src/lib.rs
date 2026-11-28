@@ -14,6 +14,38 @@
 //! 3. Patch this file until `cargo test -p capstone` is all green.
 //! 4. Compare with `../capstone-solution`.
 //!
+//! TASK CARD
+//! Goal: the code compiles and the `honest_*` tests pass, but it contains two planted bugs. Find
+//!   both, explain each in one sentence, and fix them.
+//! Edit: only this file. Never edit `tests/capstone.rs`, and keep `../capstone-solution` closed
+//!   until you have written your two sentences (step 2).
+//! Where to look: The doc comments above each function show the Accounts struct the author
+//!   *meant* to write. The code below is what actually runs. For each constraint in the doc
+//!   comment, find the line that enforces it.
+//! What the tests do (`tests/capstone.rs`):
+//!   - `honest_*`: normal use. They pass now and must still pass after your fix, so you cannot
+//!     fix a bug by rejecting everything.
+//!   - `exploit_non_canonical_bumps_do_not_allow_double_claims`: one wallet claims more than
+//!     once.
+//!   - `exploit_non_admin_cannot_sweep`: someone who is not the admin sweeps the pool.
+//!   - `exploit_prop_one_share_per_wallet`: random claims: no wallet may ever receive more than
+//!     one share.
+//! Run:
+//!   - `cargo test -p capstone`: the first run shows the honest tests passing and the exploit
+//!     tests failing with `EXPLOIT SUCCEEDED: ...`. That message is the attack working.
+//!   - `cargo test -p capstone exploit_`: only the attacker's moves.
+//!   - `cargo test -p capstone -- --nocapture`: also print what the attack did.
+//! Your two sentences: write each bug as "Because the program never checks ___, an attacker can
+//!   ___." If you can fill in both blanks you understand the bug. If you can only say "the test
+//!   fails", keep reading the code.
+//! Done when:
+//!   1. `cargo test -p capstone` is entirely green: every `honest_*` and every `exploit_*` test
+//!      passes, and `tests/capstone.rs` is unchanged;
+//!   2. your two sentences match the two `// FIX` blocks in `../capstone-solution/src/lib.rs`
+//!      (each block replaces the `// WAS:` line under it).
+//! Do not special-case the numbers or accounts the tests use: the `exploit_prop_*` test sends
+//!   random sequences, so only a real fix passes it.
+//!
 //! Local toy only: no real addresses, no network, nothing to deploy.
 
 mod model;
