@@ -10,6 +10,18 @@ Every Rugproof guide has a graded **Exercises** section in the guide itself, wit
 | 03 | [03-solana-security-deep-dive](./03-solana-security-deep-dive/README.md) | Owner and duplicate checks, SPL Token transfer rules, arbitrary CPI, fake sysvars, re-init and revival, the audit checklist as code (17) | **Share vault**: arbitrary CPI, substituted token account (7) |
 | 04 | [04-advanced-security-and-exploits](./04-advanced-security-and-exploits/README.md) | TWAP and oracle checks, AMM math and slippage, vault inflation, flash-loan introspection, borrow limits, liquidation (17) | **Lending market**: spot-price oracle manipulation, limit ignores existing debt (8 shared + 3 solution unit tests) |
 
+## Start here: how to do an exercise
+
+Each workspace README has a **task card** for every exercise: the goal, the concept behind it, which function to edit, the rules the tests enforce (with the exact error each case must return), the command to run, what "done" means, and collapsed hints from a nudge to a bigger push. The cards are the quickest way to see what a test wants without reading the whole test file.
+
+1. Pick a guide and `cd exercises/0N-...`. Make sure `cargo test -p starter --no-run` compiles (see [Windows setup](../README.md#windows-setup) if the linker is missing).
+2. Read the guide's section for the topic, then the task card for the exercise (for example 2.3 in `01-solana-foundations`).
+3. Open `starter/src/lib.rs` and replace the `todo!()` of that exercise. Do not edit `tests/` or `src/model.rs`.
+4. Run just that exercise: `cargo test -p starter l2_3` (the test names start with the exercise number).
+5. When it passes, run `cargo test -p starter` to include the property tests (`prop_*`), which try random and hostile inputs.
+6. Compare with `solutions/` only **after** your attempt.
+7. Finish with the capstone: `cargo test -p capstone` fails on purpose. Find the two bugs, write one sentence for each (*"Because the program never checks ___, an attacker can ___."*), fix them, and compare with `capstone-solution/`.
+
 ## How a workspace is laid out
 
 ```text
