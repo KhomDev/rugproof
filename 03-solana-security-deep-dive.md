@@ -91,6 +91,17 @@ What the runtime does **not** check: whether the accounts you received are the o
 
 Auditor reflex: for every account in an instruction ask three questions. *Who owns it? Must it sign? Must it be writable?* Then ask the fourth, which is where bugs live: *what proves this is the specific account I think it is?*
 
+**How the header encodes the four ranges.** The message header is three numbers: `num_required_signatures` (S), `num_readonly_signed_accounts` (RS) and `num_readonly_unsigned_accounts` (RU). With N account keys, key `i` is:
+
+| Range | Indexes | Signer | Writable |
+| --- | --- | --- | --- |
+| 1 | `0 .. S-RS` | yes | yes (the fee payer is always index 0) |
+| 2 | `S-RS .. S` | yes | no |
+| 3 | `S .. N-RU` | no | yes |
+| 4 | `N-RU .. N` | no | no |
+
+When a client builds the message, a key listed several times gets the **union** of its flags. [01 §B.3](./01-solana-foundations.md#b3-instructions-and-transactions-client-side) has a runnable example where an account requested read-only in one slot and writable in another ends up writable in both. For an auditor this means: never infer intent from `is_writable`/`is_signer`, and never assume two account slots hold different keys.
+
 ### 1.4 Rent
 
 Storage costs lamports. Since rent collection was disabled for new accounts, every new account must be **rent-exempt**: hold at least `Rent::minimum_balance(data_len)` lamports, roughly 0.00089 SOL base + \~0.00000696 SOL per byte at historical parameters. \[Likely; check `Rent::default()` and any SIMD changing rent price\]
@@ -542,6 +553,31 @@ Checklist for every use:
 6. **Writability**: writable accounts from `remaining_accounts` are not auto-serialized by Anchor; changes to deserialized copies are lost unless written back.
 7. **Signer lists**: multisig-style signer counts must deduplicate keys.
 8. **CPI forwarding**: passing `remaining_accounts` wholesale into a CPI forwards whatever privileges they carry.
+
+**What the checklist looks like in code** (Anchor 1.x; `Account::try_from` checks that the account is initialized, its owner, and its discriminator, but not *which* account it is):
+
+```rust
+// snippet: VULNERABLE — trusts whatever the caller appended
+for info in ctx.remaining_accounts.iter() {
+    let market: PerpMarket = PerpMarket::try_deserialize(&mut &info.data.borrow()[..])?; // no owner check
+    total += market.collateral_value()?;                                                // duplicates counted twice
+}
+```
+
+```rust
+// snippet: checked — owner + type, identity, duplicates, completeness
+let mut seen = std::collections::BTreeSet::new();
+for (i, info) in ctx.remaining_accounts.iter().enumerate() {
+    let market = Account::<PerpMarket>::try_from(info)?;            // owner + discriminator
+    let expected = user.positions.get(i).ok_or(MyError::UnexpectedAccount)?.market;
+    require_keys_eq!(market.key(), expected, MyError::WrongMarket); // identity, by index
+    require!(seen.insert(market.key()), MyError::DuplicateAccount); // each market once
+    total = total.checked_add(market.collateral_value()?).ok_or(MyError::Overflow)?;
+}
+require!(seen.len() == user.positions.len(), MyError::MissingMarket); // nothing omitted
+```
+
+Two details from the Anchor source worth knowing: `try_from` returns `AccountNotInitialized` for a System-owned account with 0 lamports and `AccountOwnedByWrongProgram` for any other wrong owner; and a `market` loaded this way is a copy, so if you change it you must write it back yourself (`market.exit(ctx.program_id)?`), because Anchor's automatic serialization only covers the declared fields.
 
 ### 6.4 Signature verification
 

@@ -293,6 +293,84 @@ let tx = Transaction::new_signed_with_payer(&[ix], Some(&user.pubkey()), &[&user
 
 The signer and writable flags are chosen by **the client**, not the program. A program must check them.
 
+**Reading the instruction above.** An `Instruction` is three things: which program to run, which accounts it may touch (each with two flags), and opaque bytes. The program only ever sees the accounts in that order and the bytes; it never sees variable names.
+
+| Part | Value above | Who decides it | What the program must not assume |
+| --- | --- | --- | --- |
+| `program_id` | `my_program::ID` | client | — (the runtime routes by it) |
+| `accounts[0]` | `user`, writable + signer | client | that it is the user you expect: compare the key with stored state |
+| `accounts[1]` | `state_pda`, writable | client | that it is your PDA: re-derive it or check owner + discriminator |
+| `accounts[2]` | System Program, read-only | client | that it is really the System Program: compare with `system_program::ID` |
+| `data` | `[1, 100, 0, 0, 0, 0, 0, 0, 0]` | client | its length: a short or long buffer must be an error, not a panic |
+
+**What the runtime actually receives.** `Transaction::new_signed_with_payer` compiles the instructions into a *message*: one de-duplicated list of account keys, a three-number header that says which of them are signers and which are writable, and per-instruction lists of indexes into that key list. If the same key appears twice with different flags, the flags are **merged** (a key requested read-only in one place and writable in another becomes writable everywhere). This runnable example uses the current Solana crates to show it (`solana-pubkey = { version = "4", features = ["curve25519"] }`, `solana-message = "6"`, `solana-instruction = "4"`):
+
+```rust
+// runnable
+use solana_instruction::{AccountMeta, Instruction};
+use solana_message::Message;
+use solana_pubkey::Pubkey;
+
+fn main() {
+    let program = Pubkey::new_from_array([9; 32]);
+    let payer = Pubkey::new_from_array([1; 32]);
+    let state = Pubkey::new_from_array([2; 32]);
+    let oracle = Pubkey::new_from_array([3; 32]);
+
+    // the same `state` key appears twice: once read-only, once writable
+    let ix = Instruction {
+        program_id: program,
+        accounts: vec![
+            AccountMeta::new_readonly(state, false),
+            AccountMeta::new_readonly(oracle, false),
+            AccountMeta::new(state, false),
+        ],
+        data: vec![1, 100, 0, 0, 0, 0, 0, 0, 0],
+    };
+    let msg = Message::new(&[ix], Some(&payer));
+    let h = &msg.header;
+    println!(
+        "header: {} signatures, {} read-only signed, {} read-only unsigned",
+        h.num_required_signatures, h.num_readonly_signed_accounts, h.num_readonly_unsigned_accounts
+    );
+    let name = |k: &Pubkey| match k.to_bytes()[0] {
+        1 => "payer",
+        2 => "state",
+        3 => "oracle",
+        9 => "program",
+        _ => "?",
+    };
+    // the header splits account_keys into four ranges, in this order:
+    // signed+writable, signed+read-only, unsigned+writable, unsigned+read-only
+    let n = msg.account_keys.len();
+    let signers = h.num_required_signatures as usize;
+    for (i, k) in msg.account_keys.iter().enumerate() {
+        let signer = i < signers;
+        let writable = if signer {
+            i < signers - h.num_readonly_signed_accounts as usize
+        } else {
+            i < n - h.num_readonly_unsigned_accounts as usize
+        };
+        println!("{i}: {:<7} signer={signer:<5} writable={writable}", name(k));
+    }
+    let ci = &msg.instructions[0];
+    println!("instruction account indexes: {:?}", ci.accounts);
+}
+```
+
+Output:
+
+```text
+header: 1 signatures, 0 read-only signed, 2 read-only unsigned
+0: payer   signer=true  writable=true
+1: state   signer=false writable=true
+2: oracle  signer=false writable=false
+3: program signer=false writable=false
+instruction account indexes: [1, 2, 1]
+```
+
+`state` was listed read-only in slot 0 and writable in slot 2, and both slots now point at key index 1, which is writable. So inside the program, `accounts[0].is_writable` is `true` even though the client wrote `new_readonly`. A program can't learn from `is_writable` what the client "meant", only what the message grants. The header layout is explained in [03 §1.3](./03-solana-security-deep-dive.md#13-signers-and-writable-per-transaction-flags-not-account-properties).
+
 ### B.4 Owner and signer checks (native)
 
 ```rust
@@ -327,6 +405,81 @@ let expected = Pubkey::create_program_address(
 ```
 
 `find_program_address` loops from bump 255 down (costs CU); `create_program_address` takes your bump (cheap, but you must have stored the canonical one).
+
+**In plain words.** A PDA is an address computed from a list of byte strings (the *seeds*), one extra byte (the *bump*) and a program ID. The hash is chosen so that it is **not** a valid ed25519 public key, so nobody has a private key for it. Only the program whose ID went into the hash can sign for it, by repeating the seeds in `invoke_signed`. Two consequences: anyone can *compute* a PDA (clients do it to find accounts), but only one program can *sign* as it.
+
+This runnable example uses the real derivation (`solana-pubkey = { version = "4", features = ["curve25519"] }`):
+
+```rust
+// runnable
+use solana_pubkey::Pubkey;
+
+fn main() {
+    let program_id = Pubkey::new_from_array([7; 32]);
+    let user = Pubkey::new_from_array([1; 32]);
+
+    // find: try bump 255, 254, ... until the hash is NOT a valid ed25519 point
+    let (vault, bump) = Pubkey::find_program_address(&[b"vault", user.as_ref()], &program_id);
+    println!("vault = {vault}");
+    println!("canonical bump = {bump}");
+
+    // create: one hash with the bump you give it
+    let again = Pubkey::create_program_address(&[b"vault", user.as_ref(), &[bump]], &program_id);
+    println!("create with canonical bump matches: {}", again == Ok(vault));
+
+    // other bumps: some are valid PDAs at DIFFERENT addresses, some are on the curve (error)
+    let mut other = 0;
+    for b in (0..bump).rev() {
+        if let Ok(addr) =
+            Pubkey::create_program_address(&[b"vault", user.as_ref(), &[b]], &program_id)
+        {
+            println!(
+                "bump {b} is also a valid PDA, different address: {}",
+                addr != vault
+            );
+            other += 1;
+            if other == 2 {
+                break;
+            }
+        }
+    }
+
+    // seeds are concatenated before hashing, so these two seed lists collide
+    let a = Pubkey::find_program_address(&[b"pool", b"ab"], &program_id);
+    let c = Pubkey::find_program_address(&[b"poola", b"b"], &program_id);
+    println!("[\"pool\",\"ab\"] == [\"poola\",\"b\"]: {}", a == c);
+
+    // a different program id gives a different address for the same seeds
+    let other_prog = Pubkey::new_from_array([8; 32]);
+    let (v2, _) = Pubkey::find_program_address(&[b"vault", user.as_ref()], &other_prog);
+    println!("same seeds, other program, same address: {}", v2 == vault);
+    println!("PDA is on the ed25519 curve: {}", vault.is_on_curve());
+}
+```
+
+Output:
+
+```text
+vault = 8CtX3H5S2ac4cY3EroGpswALojsV94GzkeYPiQPLJ8wo
+canonical bump = 255
+create with canonical bump matches: true
+bump 252 is also a valid PDA, different address: true
+bump 249 is also a valid PDA, different address: true
+["pool","ab"] == ["poola","b"]: true
+same seeds, other program, same address: false
+PDA is on the ed25519 curve: false
+```
+
+What to take from it:
+
+- Here the canonical bump happened to be 255 (the first try). For other seeds it may be 254, 253, and so on: about half of all hashes are on the curve and are skipped. Don't assume 255.
+- Bumps below the canonical one can **also** give valid PDAs (252 and 249 here), at different addresses. If a program accepts any bump the user sends, one logical key ("this user's vault") can have several valid accounts. Store the canonical bump at init, or always use `find_program_address`.
+- Seeds are joined before hashing, so `["pool", "ab"]` and `["poola", "b"]` are the same address. The full discussion of this bug class is in [03 §1.5](./03-solana-security-deep-dive.md#15-program-derived-addresses-pdas).
+- The program ID is part of the hash, so the same seeds under another program give an unrelated address. A PDA proves "derived by program X", nothing about the data stored there.
+
+**Common mistakes.** Taking the bump from instruction data without checking it is canonical; comparing only part of the address; forgetting a seed that scopes the account to its owner (`user.key()`), which lets one user's PDA serve everyone.
+
+**Try it.** Change the seeds to `&[b"vault", user.as_ref(), b"v2"]` and print the canonical bump. Then count how many of the 256 bumps give a valid PDA for those seeds.
 
 ### B.6 Rent and creating an account
 
@@ -1015,6 +1168,24 @@ In an audit, if forging the account is the only way to reach the bug, ask whethe
 - Program logs: `svm.send_transaction(tx)` returns an error that includes `meta.logs`; print them. Anchor errors appear as `AnchorError ... Error Code: ConstraintSeeds`.
 - `custom program error: 0x...` is your program's error enum index (Anchor custom errors start at 6000 = 0x1770).
 - `Program failed to complete` / `Access violation` usually means a panic or out-of-bounds read inside the program.
+
+**Runtime error messages you will see, and what they usually mean.** These are the exact `Display` strings of `InstructionError` (from the `solana-instruction-error` 3.1 crate) and `TransactionError` (`solana-transaction-error` 4.1), as they appear in test output and explorers:
+
+| Message | Error | Usual cause |
+| --- | --- | --- |
+| `missing required signature for instruction` | `MissingRequiredSignature` | a signer check failed, or a CPI needed `invoke_signed` with the right seeds |
+| `instruction modified data of an account it does not own` | `ExternalAccountDataModified` | the program wrote to an account owned by another program (or forgot to `assign` it first) |
+| `instruction spent from the balance of an account it does not own` | `ExternalAccountLamportSpend` | debiting lamports from a non-owned account; use a System Program transfer instead |
+| `instruction changed the balance of a read-only account` / `instruction modified data of a read-only account` | `ReadonlyLamportChange` / `ReadonlyDataModified` | the client didn't mark the account writable |
+| `instruction tries to borrow reference for an account which is already borrowed` | `AccountBorrowFailed` | a `RefCell` borrow still alive, often the same account passed twice ([00 §8.1](./00-rust-fundamentals.md#81-going-deeper-interior-mutability-and-runtime-borrow-checks)) |
+| `Cross-program invocation with unauthorized signer or writable account` | `PrivilegeEscalation` | a CPI asked for a signer or writable flag the caller didn't have ([03 §4.2](./03-solana-security-deep-dive.md#42-privilege-flow-concretely)) |
+| `Provided seeds do not result in a valid address` | `InvalidSeeds` | wrong seeds or bump in `create_program_address` / `invoke_signed` |
+| `custom program error: 0x1770` | `Custom(6000)` | your own error enum (convert the hex: `0x1770` = 6000, the first Anchor custom error) |
+| `Program failed to complete` | `ProgramFailedToComplete` | a panic (`unwrap`, index out of bounds, overflow with checks on) |
+| `Computational budget exceeded` | `ComputationalBudgetExceeded` | out of compute units: a loop over too many accounts, heavy logging, or `find_program_address` in a loop |
+| `Transaction results in an account (N) with insufficient funds for rent` | `InsufficientFundsForRent` | an account left with lamports between 0 and its rent-exempt minimum |
+
+Two habits make failures readable. Print the logs for every failing test, because the last `Program log:` line before the error is usually the check that fired. And assert on the *specific* error in exploit tests, so a test can't pass because of an unrelated failure.
 
 ### F.5 Self-check
 

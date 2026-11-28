@@ -470,6 +470,41 @@ Consequence: a `constraint` on field 2 that reads field 3 is reading an account 
 
 For each field, write one line: **"This account is proven to be …"**. Example for `position` above: "owned by this program, a `Position`, at the PDA for (this market, this signer)". If you can't finish the sentence with the specific account you need, there's a missing constraint.
 
+**Worked example.** A withdraw instruction, read one field at a time:
+
+```rust
+// snippet: an Accounts struct to audit (Anchor 1.x syntax)
+#[derive(Accounts)]
+pub struct Withdraw<'info> {
+    #[account(mut, seeds = [b"pool", pool.mint.as_ref()], bump = pool.bump)]
+    pub pool: Account<'info, Pool>,
+
+    #[account(mut, seeds = [b"position", pool.key().as_ref(), owner.key().as_ref()], bump)]
+    pub position: Account<'info, Position>,
+
+    pub owner: Signer<'info>,
+
+    #[account(mut, token::mint = pool.mint)]
+    pub vault: Account<'info, TokenAccount>,
+
+    #[account(mut, token::mint = pool.mint)]
+    pub destination: Account<'info, TokenAccount>,
+
+    pub token_program: Program<'info, Token>,
+}
+```
+
+| Field | "This account is proven to be …" | Gap? |
+| --- | --- | --- |
+| `pool` | owned by this program, a `Pool`, at the PDA for its own mint with its stored bump | fine, if `pool.bump` was stored from `ctx.bumps` at init |
+| `position` | a `Position` at the PDA for (this pool, this signer) | fine: the seeds bind it to both |
+| `owner` | some account that signed | fine *because* `position`'s seeds use `owner` |
+| `vault` | **some** token account for the pool's mint | **yes**: nothing says it is *the pool's* vault. Add `token::authority = pool` and/or `address = pool.vault` |
+| `destination` | some token account for the mint | acceptable if the user may send anywhere; otherwise `token::authority = owner` |
+| `token_program` | the SPL Token program | fine (`Program<Token>` checks the ID) |
+
+The `vault` row is the finding. The handler pays out of `vault` with the pool PDA as signer, so the transfer only succeeds from token accounts whose authority is that PDA. That sounds safe until the pool PDA controls more than one account of the same mint (a fee vault, a rewards vault, an insurance fund): the caller picks which one is drained. And if the handler reads `vault.amount` to price shares, the caller can point it at any token account of the mint with a convenient balance. Whether it's exploitable depends on the handler; the missing sentence ("this is the pool's vault") is the finding either way.
+
 ### Self-check 5
 
 1. `#[account(has_one = admin)] config` and `pub admin: UncheckedAccount<'info>`. What's wrong?
@@ -781,6 +816,28 @@ Error Number: 2001. Error Message: A has one constraint was violated.
 ```
 
 That line tells you exactly which account and which constraint failed: in PoC tests, assert on it.
+
+**Checked numbers (anchor-lang 1.2.2).** In 1.x the error enum lives in the `anchor-lang-error` crate (re-exported as `anchor_lang::error`). Read on 2026-11-28, the codes you'll meet most, with the hex form that native tools print as `custom program error: 0x…`:
+
+| Code | Hex | Name | Typical cause |
+| --- | --- | --- | --- |
+| 101 | `0x65` | `InstructionFallbackNotFound` | the first 8 bytes of instruction data match no instruction (wrong IDL, wrong program) |
+| 102 | `0x66` | `InstructionDidNotDeserialize` | arguments didn't decode: wrong types or a short buffer |
+| 2000 | `0x7d0` | `ConstraintMut` | account not passed as writable |
+| 2001 | `0x7d1` | `ConstraintHasOne` | `has_one` field mismatch |
+| 2002 | `0x7d2` | `ConstraintSigner` | `signer` constraint failed |
+| 2003 | `0x7d3` | `ConstraintRaw` | a `constraint = …` expression was false (no `@` error given) |
+| 2006 | `0x7d6` | `ConstraintSeeds` | address isn't the PDA for those seeds/bump |
+| 2012 | `0x7dc` | `ConstraintAddress` | `address = …` mismatch |
+| 2040 | `0x7f8` | `ConstraintDuplicateMutableAccount` | (1.x) same account in two `mut` slots without `dup` |
+| 3001 | `0xbb9` | `AccountDiscriminatorNotFound` | account data shorter than 8 bytes |
+| 3002 | `0xbba` | `AccountDiscriminatorMismatch` | right owner, wrong account type (type cosplay attempt) |
+| 3007 | `0xbbf` | `AccountOwnedByWrongProgram` | owner check failed |
+| 3010 | `0xbc2` | `AccountNotSigner` | a `Signer<'info>` didn't sign |
+| 3012 | `0xbc4` | `AccountNotInitialized` | System-owned account with 0 lamports where state was expected |
+| 6000 | `0x1770` | your first `#[error_code]` variant | — |
+
+To decode a hex code in a shell: `printf '%d\n' 0x7d6` prints `2006`.
 
 ### 8.4 Events
 
