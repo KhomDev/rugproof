@@ -1,6 +1,8 @@
-//! The FIXED implementation. `redeem` burns `ceil(assets * S / A)` shares, so
-//! the caller always pays at least the fair number of shares and can never
-//! withdraw more value than they put in, for any sequence of operations.
+//! The `fixed` implementation.
+//!
+//! It differs from `flawed` by one line in `redeem`. Do not read the two side
+//! by side to pick the right one by eye: the difference is a property that
+//! shows up over a sequence of operations, which is what the invariant is for.
 
 use model::{State, Vault};
 
@@ -11,6 +13,8 @@ pub struct FixedVault {
     user_shares: u64,
     deposited: u64,
     withdrawn: u64,
+    seed_assets: u64,
+    seed_shares: u64,
 }
 
 impl FixedVault {
@@ -21,6 +25,8 @@ impl FixedVault {
             user_shares: 0,
             deposited: 0,
             withdrawn: 0,
+            seed_assets,
+            seed_shares,
         }
     }
 }
@@ -43,10 +49,12 @@ impl Vault for FixedVault {
         if assets == 0 || assets > self.total_assets {
             return Err("bad amount");
         }
-        // FIX: round the shares to burn UP, so the caller never under-pays.
         let numerator = assets as u128 * self.total_shares as u128;
         let denominator = self.total_assets as u128;
         let shares = numerator.div_ceil(denominator) as u64;
+        if shares == 0 {
+            return Err("redemption burns no shares");
+        }
         if shares > self.user_shares {
             return Err("insufficient shares");
         }
@@ -67,6 +75,8 @@ impl Vault for FixedVault {
             total_shares: self.total_shares,
             deposited: self.deposited,
             withdrawn: self.withdrawn,
+            seed_assets: self.seed_assets,
+            seed_shares: self.seed_shares,
         }
     }
 }

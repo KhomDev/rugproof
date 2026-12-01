@@ -1,9 +1,9 @@
 //! CAPSTONE: find a rounding bug by writing an INVARIANT, not by reading.
 //!
 //! There is a `flawed` vault and a `fixed` vault behind the same `model::Vault`
-//! trait. They differ in one line of `redeem` rounding. Reading them closely
-//! will not tell you which behaviour is wrong at a glance; the bug only shows
-//! up after many small redemptions.
+//! trait. They differ in one line of `redeem`. Reading them closely will not
+//! tell you which behaviour is wrong at a glance; the bug only shows up over a
+//! sequence of operations.
 //!
 //! Your task is NOT to fix anything. Write `invariant(&State) -> bool`, a
 //! property that is FALSE for the state a random operation sequence leaves the
@@ -11,9 +11,8 @@
 //! TRUE for every state the FIXED vault reaches.
 //!
 //! The harness rejects the trivial answers: `|_| true` never fails on flawed,
-//! and `|_| false` never passes on fixed. Only a real property (for example,
-//! "a user never withdraws more value than they deposited plus their fair share
-//! of donations") separates the two.
+//! and `|_| false` never passes on fixed. Only a real economic property of the
+//! pool separates the two.
 //!
 //! Run: `cargo test -p invariant`
 
@@ -22,8 +21,8 @@ use model::{run, Op, State, Vault};
 /// YOUR invariant: return `true` when the state is acceptable.
 ///
 /// It must be a real economic property of the pool, not a snapshot of one
-/// sequence. Start from: does `withdrawn <= deposited` hold, and why would a
-/// correct vault guarantee it while the flawed one does not?
+/// sequence: something a correct vault preserves after every operation order
+/// and the flawed one breaks after some sequence.
 pub fn invariant(state: &State) -> bool {
     // TODO: replace with a property that a correct vault always satisfies and
     // the flawed one, after a suitable sequence, violates.

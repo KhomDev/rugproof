@@ -14,17 +14,12 @@ use model::{Op, State};
 /// Deterministic operation sequences, plus random ones, drawn from a small set
 /// so the harness stays fast and reproducible.
 fn seed_ops() -> Vec<Vec<Op>> {
-    // A handful of hand-picked sequences that exercise many small redemptions.
+    // Hand-picked sequences: small and large redemptions, a donation that
+    // raises the share price, and an honest user redeeming that yield.
     vec![
-        vec![
-            Op::Deposit(1_000),
-            Op::Donate(50_000),
-            Op::Redeem(1),
-            Op::Redeem(1),
-            Op::Redeem(1),
-            Op::Redeem(1),
-        ],
-        vec![Op::Deposit(1), Op::Donate(1_000_000), Op::Redeem(1)],
+        vec![Op::Deposit(1_000), Op::Donate(50_000), Op::Redeem(300)],
+        vec![Op::Deposit(1_000), Op::Redeem(3)],
+        vec![Op::Deposit(1_000), Op::Donate(1_000_000), Op::Redeem(1_500)],
         (0..200).map(|_| Op::Redeem(1)).collect::<Vec<_>>(),
     ]
 }
@@ -42,9 +37,9 @@ fn random_ops(seed: u64) -> Vec<Op> {
     let mut ops = Vec::with_capacity(n);
     for _ in 0..n {
         ops.push(match next() % 3 {
-            0 => Op::Deposit(next() % 1_000 + 1),
-            1 => Op::Redeem(next() % 5 + 1),
-            _ => Op::Donate(next() % 10_000),
+            0 => Op::Deposit(next() % 1_000_000 + 1),
+            1 => Op::Redeem(next() % 1_000_000 + 1),
+            _ => Op::Donate(next() % 10_000_000),
         });
     }
     ops

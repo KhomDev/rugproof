@@ -12,6 +12,10 @@ pub struct State {
     pub deposited: u64,
     /// What that user has taken out, in assets.
     pub withdrawn: u64,
+    /// Assets the vault was seeded with, before any user operation.
+    pub seed_assets: u64,
+    /// Shares the vault was seeded with, before any user operation.
+    pub seed_shares: u64,
 }
 
 /// One operation the harness applies to a vault.

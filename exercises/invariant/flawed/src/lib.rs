@@ -1,7 +1,8 @@
-//! The FLAWED implementation. `redeem` burns `floor(assets * S / A)` shares,
-//! which under-burns by up to one share per call. One call looks fine; many
-//! small redemptions let the caller take assets without paying their share of
-//! the pool. Do not read this to "find the bug" by eye — write the invariant.
+//! The `flawed` implementation.
+//!
+//! It differs from `fixed` by one line in `redeem`. Do not read the two side
+//! by side to pick the wrong one by eye: the difference is a property that
+//! shows up over a sequence of operations, which is what the invariant is for.
 
 use model::{State, Vault};
 
@@ -13,6 +14,8 @@ pub struct FlawedVault {
     user_shares: u64,
     deposited: u64,
     withdrawn: u64,
+    seed_assets: u64,
+    seed_shares: u64,
 }
 
 impl FlawedVault {
@@ -23,6 +26,8 @@ impl FlawedVault {
             user_shares: 0,
             deposited: 0,
             withdrawn: 0,
+            seed_assets,
+            seed_shares,
         }
     }
 }
@@ -45,9 +50,11 @@ impl Vault for FlawedVault {
         if assets == 0 || assets > self.total_assets {
             return Err("bad amount");
         }
-        // BUG: floor under-burns the caller.
         let shares =
             (assets as u128 * self.total_shares as u128 / self.total_assets as u128) as u64;
+        if shares == 0 {
+            return Err("redemption burns no shares");
+        }
         if shares > self.user_shares {
             return Err("insufficient shares");
         }
@@ -68,6 +75,8 @@ impl Vault for FlawedVault {
             total_shares: self.total_shares,
             deposited: self.deposited,
             withdrawn: self.withdrawn,
+            seed_assets: self.seed_assets,
+            seed_shares: self.seed_shares,
         }
     }
 }

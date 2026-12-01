@@ -43,9 +43,10 @@ fn state_after_fixed(ops: &[Op]) -> State {
 
 #[test]
 fn reference_invariant_fails_on_flawed() {
-    // 1 unit deposited, a big donation, then many 1-unit redemptions.
-    let mut ops = vec![Op::Deposit(1), Op::Donate(1_000_000)];
-    ops.extend(std::iter::repeat_n(Op::Redeem(1), 500));
+    // Deposit enough to hold shares, then redeem an amount whose fair share
+    // count is fractional: the flawed rounding under-burns and the share
+    // price falls below the seed.
+    let ops = vec![Op::Deposit(1_000), Op::Redeem(3)];
     let s = state_after_flawed(&ops);
     assert!(
         !invariant(&s),
@@ -55,15 +56,15 @@ fn reference_invariant_fails_on_flawed() {
 
 #[test]
 fn reference_invariant_holds_on_fixed() {
-    let mut ops = vec![Op::Deposit(1), Op::Donate(1_000_000)];
-    ops.extend(std::iter::repeat_n(Op::Redeem(1), 500));
+    let ops = vec![Op::Deposit(1_000), Op::Redeem(3)];
     let s = state_after_fixed(&ops);
     assert!(
         invariant(&s),
         "reference invariant must hold on fixed: {s:?}"
     );
 
-    // And on thousands more random-ish sequences via a deterministic sweep.
+    // And on thousands more random-ish sequences, now including large
+    // deposits, large donations and large redemptions.
     for seed in 0..2_000u64 {
         let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
         let mut next = || {
@@ -75,9 +76,9 @@ fn reference_invariant_holds_on_fixed() {
         let n = 4 + (next() % 30) as usize;
         let ops: Vec<Op> = (0..n)
             .map(|_| match next() % 3 {
-                0 => Op::Deposit(next() % 1_000 + 1),
-                1 => Op::Redeem(next() % 5 + 1),
-                _ => Op::Donate(next() % 10_000),
+                0 => Op::Deposit(next() % 1_000_000 + 1),
+                1 => Op::Redeem(next() % 1_000_000 + 1),
+                _ => Op::Donate(next() % 10_000_000),
             })
             .collect();
         let s = state_after_fixed(&ops);
@@ -86,4 +87,22 @@ fn reference_invariant_holds_on_fixed() {
             "reference invariant failed on fixed, {ops:?}: {s:?}"
         );
     }
+}
+
+/// Regression for the property this capstone used to ship: `withdrawn <=
+/// deposited` is false on the FIXED vault as soon as an honest user redeems
+/// yield from a donation. The invariant must not reject that user.
+#[test]
+fn honest_yield_sequence_is_not_an_exploit() {
+    let ops = [Op::Deposit(1_000), Op::Donate(1_000_000), Op::Redeem(1_500)];
+    let s = state_after_fixed(&ops);
+    assert_eq!((s.deposited, s.withdrawn), (1_000, 1_500), "{s:?}");
+    assert!(
+        s.withdrawn > s.deposited,
+        "the old property must be false on the fixed vault after yield"
+    );
+    assert!(
+        invariant(&s),
+        "a user earning yield must satisfy the share-value invariant: {s:?}"
+    );
 }

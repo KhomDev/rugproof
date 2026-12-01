@@ -1,6 +1,6 @@
 # Find-it-with-an-invariant capstone
 
-A capstone where you write the **invariant**, not the fix. There are two implementations of the same round share/asset vault behind one trait: `flawed` and `fixed`. They differ in one line of rounding in `redeem`. Reading them side by side will not tell you which is wrong at a glance: the bug only bites after many small redemptions.
+A capstone where you write the **invariant**, not the fix. There are two implementations of the same round share/asset vault behind one trait: `flawed` and `fixed`. They differ in one line of `redeem`. Reading them side by side will not tell you which is wrong at a glance: the difference only bites over a sequence of operations, including large donations and large redemptions.
 
 It needs only [Rust](https://rustup.rs). The repo pins 1.95.0 in [`rust-toolchain.toml`](../../rust-toolchain.toml).
 
@@ -22,15 +22,15 @@ That pair is the whole game: a real economic property of a correct vault that th
 
 ## Why "write the invariant" is a fair ask
 
-A rounding bug is not a typo you spot by reading; it is a property your code **claims** and then breaks over many operations. The invariant you write is the claim. The canonical one here is *"a user never withdraws more value than they deposited"*, which a correct vault guarantees for every sequence and the flawed one breaks once floor round-downs accumulate. Once you have stated it, the fix is trivial — but the skill is knowing what to state, and a failing sequence proves you stated a true one.
+A rounding bug is not a typo you spot by reading; it is a property your code **claims** and then breaks over many operations. The invariant you write is the claim. It has to describe what a correct vault does for every operation order — what a share is always worth, including after a donation that paid yield to honest holders — and the flawed vault does not. Once you have stated it, the fix is small; the skill is knowing what to state, and a failing sequence proves you stated a true one.
 
 ## Layout
 
 ```text
 invariant/
 ├── model/      the Op/State types and the Vault trait both crates implement
-├── flawed/     redeem burns floor(assets * S / A) shares: under-burns
-├── fixed/      redeem burns ceil(assets * S / A) shares: correct
+├── flawed/     one implementation
+├── fixed/      the other; `redeem` differs in one line
 ├── invariant/  YOUR crate: write `invariant(&State) -> bool`
 └── solution/   the reference invariant (instructor), used to prove solvability
 ```
