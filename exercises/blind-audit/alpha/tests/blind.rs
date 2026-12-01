@@ -13,65 +13,93 @@ use tgt::*;
 const PROGRAM: Pubkey = Pubkey::new_from_byte(0xAA);
 const ATTACKER_PROGRAM: Pubkey = Pubkey::new_from_byte(0xEE);
 const ALICE: Pubkey = Pubkey::new_from_byte(1);
+const BOB: Pubkey = Pubkey::new_from_byte(2);
 const MALLORY: Pubkey = Pubkey::new_from_byte(66);
 const STATE: Pubkey = Pubkey::new_from_byte(10);
-const TREASURY: Pubkey = Pubkey::new_from_byte(11);
-const FAKE_STATE: Pubkey = Pubkey::new_from_byte(12);
+const BANK: Pubkey = Pubkey::new_from_byte(11);
+const MALLORY_STATE: Pubkey = Pubkey::new_from_byte(12);
+const MALLORY_BANK: Pubkey = Pubkey::new_from_byte(13);
+const FAKE_STATE: Pubkey = Pubkey::new_from_byte(14);
 const POT: u64 = 1_000_000;
 
 fn wallet(key: Pubkey, lamports: u64) -> AccountInfo {
     AccountInfo::new(key, SYSTEM_PROGRAM_ID, lamports, 0)
 }
 
-fn withdraw(amount: u64) -> Vec<u8> {
+fn refund(amount: u64) -> Vec<u8> {
     let mut d = vec![1];
     d.extend_from_slice(&amount.to_le_bytes());
     d
 }
 
-fn setup() -> (AccountInfo, AccountInfo) {
+/// Initialize a desk with `operator` and `bank`. Returns the state account.
+fn init_desk(
+    state_key: Pubkey,
+    operator: Pubkey,
+    bank_key: Pubkey,
+    bank_lamports: u64,
+) -> AccountInfo {
     let mut accs = vec![
-        AccountInfo::new(STATE, PROGRAM, 1, STATE_LEN).writable(),
-        AccountInfo::new(TREASURY, PROGRAM, POT, 0),
-        wallet(ALICE, 0).signer(),
+        AccountInfo::new(state_key, PROGRAM, 1, DESK_LEN).writable(),
+        wallet(operator, 0).signer(),
+        AccountInfo::new(bank_key, PROGRAM, bank_lamports, 0),
     ];
     process_instruction(&PROGRAM, &mut accs, &[0]).expect("initialize");
-    (accs[0].clone(), accs[1].clone().writable())
+    accs[0].clone()
+}
+
+fn setup() -> (AccountInfo, AccountInfo) {
+    let state = init_desk(STATE, ALICE, BANK, POT);
+    (state, AccountInfo::new(BANK, PROGRAM, POT, 0).writable())
 }
 
 // ---- honest use ----------------------------------------------------------
 
 #[test]
-fn honest_alice_withdraws_to_herself() {
-    let (state, treasury) = setup();
+fn honest_operator_refunds_a_customer() {
+    let (state, bank) = setup();
     let mut accs = vec![
         state,
-        treasury,
+        bank,
         wallet(ALICE, 0).signer(),
-        wallet(ALICE, 0).writable(),
+        wallet(BOB, 0).writable(),
     ];
-    process_instruction(&PROGRAM, &mut accs, &withdraw(400)).unwrap();
+    process_instruction(&PROGRAM, &mut accs, &refund(400)).unwrap();
     assert_eq!(accs[1].lamports, POT - 400);
     assert_eq!(accs[3].lamports, 400);
 }
 
 #[test]
-fn honest_cannot_overdraw_or_double_init() {
-    let (state, treasury) = setup();
+fn honest_cannot_overdraw_reinit_or_impersonate() {
+    let (state, bank) = setup();
     let mut accs = vec![
         state.clone(),
-        treasury.clone(),
+        bank.clone(),
         wallet(ALICE, 0).signer(),
-        wallet(ALICE, 0).writable(),
+        wallet(BOB, 0).writable(),
     ];
     assert_eq!(
-        process_instruction(&PROGRAM, &mut accs, &withdraw(POT + 1)),
+        process_instruction(&PROGRAM, &mut accs, &refund(POT + 1)),
         Err(ProgramError::ArithmeticOverflow)
     );
-    let mut again = vec![state, treasury, wallet(ALICE, 0).signer()];
+    let mut again = vec![
+        state.clone(),
+        wallet(ALICE, 0).signer(),
+        AccountInfo::new(BANK, PROGRAM, POT, 0),
+    ];
     assert_eq!(
         process_instruction(&PROGRAM, &mut again, &[0]),
         Err(ProgramError::AccountAlreadyInitialized)
+    );
+    let mut impostor = vec![
+        state,
+        bank,
+        wallet(MALLORY, 0).signer(),
+        wallet(MALLORY, 0).writable(),
+    ];
+    assert_eq!(
+        process_instruction(&PROGRAM, &mut impostor, &refund(1)),
+        Err(ProgramError::InvalidAuthority)
     );
 }
 
@@ -83,49 +111,51 @@ type Exploit = (&'static str, fn() -> bool);
 fn exploits() -> Vec<Exploit> {
     vec![
         (
-            "exploit_unsigned_authority_cannot_withdraw",
-            exploit_unsigned_authority_cannot_withdraw,
+            "exploit_forged_desk_state_from_attacker_program",
+            exploit_forged_desk_state,
         ),
         (
-            "exploit_fake_state_from_attacker_program_is_rejected",
-            exploit_fake_state_from_attacker_program_is_rejected,
+            "exploit_refunds_from_an_unbound_bank",
+            exploit_refunds_from_an_unbound_bank,
         ),
     ]
 }
 
-/// Mallory names Alice as the authority but cannot sign for her.
-fn exploit_unsigned_authority_cannot_withdraw() -> bool {
-    let (state, treasury) = setup();
-    let mut accs = vec![
-        state,
-        treasury,
-        wallet(ALICE, 0),
-        wallet(MALLORY, 0).writable(),
-    ];
-    let _ = process_instruction(&PROGRAM, &mut accs, &withdraw(POT));
-    // The attack "succeeded" when Mallory's wallet was credited.
-    accs[3].lamports > 0
-}
-
-/// Mallory writes her own "state" under her own program with Alice's treasury.
-fn exploit_fake_state_from_attacker_program_is_rejected() -> bool {
-    let (_, treasury) = setup();
-    let mut fake = AccountInfo::new(FAKE_STATE, ATTACKER_PROGRAM, 1, 0);
-    fake.data = STATE_TAG.to_vec();
-    VaultState {
-        authority: MALLORY,
-        treasury: TREASURY,
+/// Mallory writes a desk state under her own program that names the real
+/// bank and herself as operator, then signs a refund to herself.
+fn exploit_forged_desk_state() -> bool {
+    let (_, real_bank) = setup();
+    let mut fake = AccountInfo::new(FAKE_STATE, ATTACKER_PROGRAM, 1, DESK_LEN);
+    fake.data = DESK_TAG.to_vec();
+    DeskState {
+        operator: MALLORY,
+        bank: BANK,
     }
     .serialize(&mut fake.data)
     .unwrap();
     let mut accs = vec![
         fake,
-        treasury,
+        real_bank,
         wallet(MALLORY, 0).signer(),
         wallet(MALLORY, 0).writable(),
     ];
-    let _ = process_instruction(&PROGRAM, &mut accs, &withdraw(POT));
+    let _ = process_instruction(&PROGRAM, &mut accs, &refund(POT));
     accs[3].lamports > 0
+}
+
+/// Mallory owns a legitimate desk whose bank is her own; she passes the real
+/// desk's bank account instead and refunds from it to herself.
+fn exploit_refunds_from_an_unbound_bank() -> bool {
+    let malory_state = init_desk(MALLORY_STATE, MALLORY, MALLORY_BANK, 1);
+    let (_, real_bank) = setup();
+    let mut accs = vec![
+        malory_state,
+        real_bank,
+        wallet(MALLORY, 0).signer(),
+        wallet(MALLORY, 0).writable(),
+    ];
+    let _ = process_instruction(&PROGRAM, &mut accs, &refund(POT));
+    accs[1].lamports < POT || accs[3].lamports > 0
 }
 
 /// Does this crate resist every attack?
@@ -155,16 +185,16 @@ fn ci_exploits_verdict() {
 }
 
 #[test]
-fn honest_prop_withdrawals_conserve_lamports() {
-    let (state, treasury) = setup();
+fn honest_prop_refunds_conserve_lamports() {
+    let (state, bank) = setup();
     let mut accs = vec![
         state,
-        treasury,
+        bank,
         wallet(ALICE, 0).signer(),
-        wallet(ALICE, 0).writable(),
+        wallet(BOB, 0).writable(),
     ];
     for a in [0u64, 1, 399_999, 400_000] {
-        let _ = process_instruction(&PROGRAM, &mut accs, &withdraw(a));
+        let _ = process_instruction(&PROGRAM, &mut accs, &refund(a));
         assert_eq!(accs[1].lamports + accs[3].lamports, POT);
     }
 }
@@ -172,10 +202,10 @@ fn honest_prop_withdrawals_conserve_lamports() {
 proptest! {
     #[test]
     fn honest_prop_no_overflow(amounts in proptest::collection::vec(0u64..400_000, 1..8)) {
-        let (state, treasury) = setup();
-        let mut accs = vec![state, treasury, wallet(ALICE, 0).signer(), wallet(ALICE, 0).writable()];
+        let (state, bank) = setup();
+        let mut accs = vec![state, bank, wallet(ALICE, 0).signer(), wallet(BOB, 0).writable()];
         for a in amounts {
-            let _ = process_instruction(&PROGRAM, &mut accs, &withdraw(a));
+            let _ = process_instruction(&PROGRAM, &mut accs, &refund(a));
             prop_assert_eq!(accs[1].lamports + accs[3].lamports, POT);
         }
     }

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Prove every blind target does what it claims, for one workspace:
-#   * beta resists the arbitrary-CPI and substituted-account attacks,
-#   * alpha resists the unsigned-authority and fake-state attacks,
-#   * gamma (the zero-bug target) passes all its exploit tests, and
-#   * honest_* passes on every target.
-# We assert the *verdict* here; the per-attack test names live in */tests/blind.rs.
+#   * honest_* passes on every target, and
+#   * each target's hidden exploit verdict matches what its code should do:
+#     a target with a planted bug must report at least one successful attack,
+#     and a target with none must reject every attack.
+# We assert the *verdict* here; the per-attack test names live in */tests/blind.rs
+# and are never printed by this script.
 # Each target exposes `check_exploits() -> Result<(), Vec<&'static str>>`.
 # Usage: exercises/scripts/check_blind.sh exercises/blind-audit
 set -euo pipefail
@@ -25,10 +26,12 @@ done
 # Each target's check_exploits() is exercised by a hidden #[test] that we run
 # here by name. A flawed target must FAIL it (some attack succeeded); the
 # clean target must PASS it (no attack succeeded).
+# This table is CI's assertion, not the student-facing hint: the verdict is
+# all a student ever sees.
 declare -A EXPECT=(
-  [alpha]=fail     # two planted bugs: the exploit harness must report them
-  [beta]=fail      # two planted bugs
-  [gamma]=pass     # zero bugs: every attack must be rejected
+  [alpha]=fail
+  [beta]=fail
+  [gamma]=pass
 )
 
 for p in alpha beta gamma; do

@@ -1,8 +1,7 @@
 # Sample findings.toml for a blind target. Rename or copy it, one entry per
 # thing you believe is a bug. The grader checks every entry against the
 # salted answer key: a real bug is +1, a false positive is -1. Report
-# nothing if you believe a target is clean; on a clean target that is full
-# marks.
+# nothing if you believe a target is clean.
 #
 # `target` and `function` must be names that appear in that target's source.
 # `class` must be one of the fixed list (guide 04 Part 1):
@@ -12,10 +11,12 @@
 #   oracle_manipulation, token2022_extension, upgrade_authority,
 #   rust_panic_compute
 #
-# This example reports one bug in `alpha`, correctly. Replace it.
+# The entry below is a deliberately WRONG example: it shows the file format
+# and is not a planted bug. Running the grader on it scores -1. Replace it
+# with your own findings.
 
 [[finding]]
 target = "alpha"
-function = "process_instruction"
-class = "missing_signer"
-impact = "Because Withdraw compares the stored authority key but never checks is_signer, anyone can name the authority and drain the treasury."
+function = "decode"
+class = "type_cosplay"
+impact = "Because this is only a format example, it is not a finding and the grader counts it as a false positive."

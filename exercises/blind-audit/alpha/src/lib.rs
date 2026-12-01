@@ -1,5 +1,5 @@
 #![allow(unused_variables)]
-//! Blind target `alpha`: a small treasury program (native style, guide 01).
+//! Blind target `alpha`: a small refund desk (native style, guide 01).
 //!
 //! Read `process_instruction` like an auditor. For every account, ask: who
 //! owns it, who signed, and which line proves each of those? Then write down
@@ -12,28 +12,28 @@
 
 use model::*;
 
-/// Stored in a program-owned account: who may withdraw from which treasury.
+/// Stored in a program-owned account: who may refund from which bank.
 #[derive(Debug, Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
-pub struct VaultState {
-    pub authority: Pubkey,
-    pub treasury: Pubkey,
+pub struct DeskState {
+    pub operator: Pubkey,
+    pub bank: Pubkey,
 }
 
-pub const STATE_TAG: [u8; 8] = *b"vstate__";
-pub const STATE_LEN: usize = 8 + 32 + 32;
+pub const DESK_TAG: [u8; 8] = *b"refund__";
+pub const DESK_LEN: usize = 8 + 32 + 32;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TreasuryInstruction {
-    /// `[state (writable, ours, zeroed), treasury (ours), authority (signer)]`
+pub enum DeskInstruction {
+    /// `[state (writable, ours, zeroed), operator (signer), bank (ours)]`
     Initialize,
-    /// `[state, treasury (writable), authority (signer), destination (writable)]`
-    Withdraw { amount: u64 },
+    /// `[state, bank (writable), operator (signer), recipient (writable)]`
+    Refund { amount: u64 },
 }
 
-pub fn decode(data: &[u8]) -> Result<TreasuryInstruction, ProgramError> {
+pub fn decode(data: &[u8]) -> Result<DeskInstruction, ProgramError> {
     match data {
-        [0] => Ok(TreasuryInstruction::Initialize),
-        [1, rest @ ..] => Ok(TreasuryInstruction::Withdraw {
+        [0] => Ok(DeskInstruction::Initialize),
+        [1, rest @ ..] => Ok(DeskInstruction::Refund {
             amount: u64::from_le_bytes(
                 rest.try_into()
                     .map_err(|_| ProgramError::InvalidInstructionData)?,
@@ -43,11 +43,11 @@ pub fn decode(data: &[u8]) -> Result<TreasuryInstruction, ProgramError> {
     }
 }
 
-fn load_state(program_id: &Pubkey, acc: &AccountInfo) -> Result<VaultState, ProgramError> {
-    if acc.data.len() != STATE_LEN || acc.data[..8] != STATE_TAG {
+fn load_state(acc: &AccountInfo) -> Result<DeskState, ProgramError> {
+    if acc.data.len() != DESK_LEN || acc.data[..8] != DESK_TAG {
         return Err(ProgramError::InvalidAccountData);
     }
-    VaultState::try_from_slice(&acc.data[8..]).map_err(|_| ProgramError::InvalidAccountData)
+    DeskState::try_from_slice(&acc.data[8..]).map_err(|_| ProgramError::InvalidAccountData)
 }
 
 pub fn process_instruction(
@@ -56,62 +56,62 @@ pub fn process_instruction(
     data: &[u8],
 ) -> Result<(), ProgramError> {
     match decode(data)? {
-        TreasuryInstruction::Initialize => {
-            let [state, treasury, authority, ..] = accounts else {
+        DeskInstruction::Initialize => {
+            let [state, operator, bank, ..] = accounts else {
                 return Err(ProgramError::NotEnoughAccountKeys);
             };
-            if state.owner != *program_id || treasury.owner != *program_id {
+            if state.owner != *program_id || bank.owner != *program_id {
                 return Err(ProgramError::IncorrectProgramId);
             }
             if !state.is_writable {
                 return Err(ProgramError::AccountNotWritable);
             }
-            if !authority.is_signer {
+            if !operator.is_signer {
                 return Err(ProgramError::MissingRequiredSignature);
             }
-            if state.data.len() != STATE_LEN {
+            if state.data.len() != DESK_LEN {
                 return Err(ProgramError::InvalidAccountData);
             }
             if state.data.iter().any(|&b| b != 0) {
                 return Err(ProgramError::AccountAlreadyInitialized);
             }
-            let mut out = STATE_TAG.to_vec();
-            VaultState {
-                authority: authority.key,
-                treasury: treasury.key,
+            let mut out = DESK_TAG.to_vec();
+            DeskState {
+                operator: operator.key,
+                bank: bank.key,
             }
             .serialize(&mut out)
             .expect("Vec writer cannot fail");
             state.data = out;
             Ok(())
         }
-        TreasuryInstruction::Withdraw { amount } => {
-            let [state, treasury, authority, destination, ..] = accounts else {
+        DeskInstruction::Refund { amount } => {
+            let [state, bank, operator, recipient, ..] = accounts else {
                 return Err(ProgramError::NotEnoughAccountKeys);
             };
-            let s = load_state(program_id, state)?;
-            if s.treasury != treasury.key {
-                return Err(ProgramError::InvalidAccountData);
-            }
-            if s.authority != authority.key {
+            let s = load_state(state)?;
+            if s.operator != operator.key {
                 return Err(ProgramError::InvalidAuthority);
             }
-            if !treasury.is_writable || !destination.is_writable {
+            if !operator.is_signer {
+                return Err(ProgramError::MissingRequiredSignature);
+            }
+            if !bank.is_writable || !recipient.is_writable {
                 return Err(ProgramError::AccountNotWritable);
             }
-            if treasury.key == destination.key {
+            if bank.key == recipient.key {
                 return Err(ProgramError::InvalidAccountData);
             }
-            let new_treasury = treasury
+            let new_bank = bank
                 .lamports
                 .checked_sub(amount)
                 .ok_or(ProgramError::ArithmeticOverflow)?;
-            let new_dest = destination
+            let new_recipient = recipient
                 .lamports
                 .checked_add(amount)
                 .ok_or(ProgramError::ArithmeticOverflow)?;
-            treasury.lamports = new_treasury;
-            destination.lamports = new_dest;
+            bank.lamports = new_bank;
+            recipient.lamports = new_recipient;
             Ok(())
         }
     }

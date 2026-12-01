@@ -1,8 +1,8 @@
 #![allow(dead_code)]
-//! Blind target `beta`: a 1:1 share vault (token/CPI style, guide 03).
+//! Blind target `beta`: a token staking pool (token/CPI style, guide 03).
 //!
-//! Users deposit tokens into a vault through a Token-program CPI and get 1:1
-//! shares. Read `deposit` and `withdraw` like an auditor, write down what you
+//! Users stake tokens into a pool through a Token-program CPI and withdraw
+//! them later. Read `stake` and `unstake` like an auditor, write down what you
 //! found in `findings.toml`, and score it with the grader.
 //!
 //! This file is what deploys. There may be bugs, or there may be none. You
@@ -92,59 +92,59 @@ pub struct TokenAccountInfo {
     pub state: TokenAccount,
 }
 
-/// The PDA that owns the vault's token account (signs withdrawals).
-pub const VAULT_AUTHORITY: Pubkey = Pubkey::new_from_byte(0xA1);
+/// The PDA that owns every pool's token account (signs withdrawals).
+pub const POOL_AUTHORITY: Pubkey = Pubkey::new_from_byte(0xA1);
 
-/// A 1:1 share vault. Loaded and owner-checked already: trusted.
+/// A staking pool. Loaded and owner-checked already: trusted.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Vault {
+pub struct Staking {
     pub mint: Pubkey,
-    pub token_account: Pubkey,
-    pub total_shares: u64,
-    pub shares: BTreeMap<Pubkey, u64>,
+    pub pool_token: Pubkey,
+    pub total_staked: u64,
+    pub stakes: BTreeMap<Pubkey, u64>,
 }
 
-/// `deposit(amount)`: move `amount` tokens from the user's token account
-/// into the vault's token account via a Token-program CPI, then credit
-/// `amount` shares.
-pub fn deposit(
+/// `stake(amount)`: move `amount` tokens from the user's token account into
+/// the pool's token account via a Token-program CPI, then credit `amount`
+/// staked tokens.
+pub fn stake(
     programs: &Programs,
-    vault: &mut Vault,
+    staking: &mut Staking,
     user: &AccountInfo,
     user_token: &mut TokenAccountInfo,
-    vault_token: &mut TokenAccountInfo,
+    pool_token: &mut TokenAccountInfo,
     token_program: &Pubkey,
     amount: u64,
 ) -> Result<(), SecurityError> {
     if !user.is_signer {
         return Err(SecurityError::MissingRequiredSignature);
     }
-    if vault_token.state.mint != vault.mint {
+    if pool_token.state.mint != staking.mint {
         return Err(SecurityError::MintMismatch);
     }
-    let new_total = vault
-        .total_shares
+    let new_total = staking
+        .total_staked
         .checked_add(amount)
         .ok_or(SecurityError::Overflow)?;
     programs.invoke_transfer(
         token_program,
         &mut user_token.state,
-        &mut vault_token.state,
+        &mut pool_token.state,
         &user.key,
         amount,
     )?;
-    *vault.shares.entry(user.key).or_default() += amount;
-    vault.total_shares = new_total;
+    *staking.stakes.entry(user.key).or_default() += amount;
+    staking.total_staked = new_total;
     Ok(())
 }
 
-/// `withdraw(amount)`: burn `amount` shares and send `amount` tokens from
-/// the vault's token account (VAULT_AUTHORITY signs as PDA) to the user's.
-pub fn withdraw(
+/// `unstake(amount)`: burn `amount` staked tokens and send `amount` tokens
+/// from the pool's token account (POOL_AUTHORITY signs as PDA) to the user's.
+pub fn unstake(
     programs: &Programs,
-    vault: &mut Vault,
+    staking: &mut Staking,
     user: &AccountInfo,
-    vault_token: &mut TokenAccountInfo,
+    pool_token: &mut TokenAccountInfo,
     user_token: &mut TokenAccountInfo,
     token_program: &Pubkey,
     amount: u64,
@@ -155,21 +155,21 @@ pub fn withdraw(
     if *token_program != TOKEN_PROGRAM_ID {
         return Err(SecurityError::ArbitraryCpi);
     }
-    if vault_token.key != vault.token_account {
-        return Err(SecurityError::OwnerMismatch);
+    if pool_token.state.mint != staking.mint {
+        return Err(SecurityError::MintMismatch);
     }
-    let have = vault.shares.get(&user.key).copied().unwrap_or(0);
+    let have = staking.stakes.get(&user.key).copied().unwrap_or(0);
     let left = have
         .checked_sub(amount)
         .ok_or(SecurityError::InsufficientFunds)?;
     programs.invoke_transfer(
         token_program,
-        &mut vault_token.state,
+        &mut pool_token.state,
         &mut user_token.state,
-        &VAULT_AUTHORITY,
+        &POOL_AUTHORITY,
         amount,
     )?;
-    vault.shares.insert(user.key, left);
-    vault.total_shares -= amount;
+    staking.stakes.insert(user.key, left);
+    staking.total_staked -= amount;
     Ok(())
 }

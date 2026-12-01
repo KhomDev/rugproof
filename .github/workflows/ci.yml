@@ -68,7 +68,7 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy (targets and grader)
         run: cargo clippy -p model -p grader -p alpha -p beta -p gamma --all-targets -- -D warnings
-      - name: Honest tests and hidden exploit verdicts (zero-bug target resists, flawed targets leak)
+      - name: Honest tests and hidden exploit verdicts
         working-directory: .
         run: bash exercises/scripts/check_blind.sh exercises/blind-audit
       - uses: taiki-e/install-action@v2

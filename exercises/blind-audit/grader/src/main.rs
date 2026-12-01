@@ -10,13 +10,20 @@
 //! plain run so they cannot read the answers off their score delta.
 //!
 //! The key stores `sha256(salt NUL target NUL function NUL class)` for every
-//! planted bug. Reading the key file reveals nothing: to check an answer the
-//! grader recomputes that hash and compares. With `--reveal` the grader
-//! reconstructs the missed (function, class) pairs by enumerating the fixed
-//! class list, which is how an instructor reviews a submission.
+//! planted bug, padded with random decoys so all targets have the same number
+//! of entries. A decoy is not the hash of any (function, class) pair, so it can
+//! never be accepted. Reading the key tells you nothing at a glance; it is not
+//! a secret (the salt is in it), just a speed bump against casual peeking.
+//!
+//! The key deliberately carries no `functions` list: the grader reads the
+//! public function names from each target's `src/lib.rs`, then recomputes the
+//! hash space (public functions x the fixed class list) to find the planted
+//! pairs. The plain run prints no denominator, because a real bug count is
+//! exactly what a blind audit withholds. `--reveal` (instructor mode) prints
+//! the planted pairs and the missed total.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use sha2::{Digest, Sha256};
@@ -59,7 +66,6 @@ fn hash(salt: &str, target: &str, function: &str, class: &str) -> String {
 #[derive(Debug, Default)]
 struct TargetKey {
     name: String,
-    functions: Vec<String>,
     hashes: Vec<String>,
 }
 
@@ -117,12 +123,6 @@ fn parse_answer_key(text: &str) -> Result<AnswerKey, String> {
             "version" => {}
             "salt" => key.salt = parse_string(v),
             "name" => current.as_mut().ok_or("name outside [[target]]")?.name = parse_string(v),
-            "functions" => {
-                current
-                    .as_mut()
-                    .ok_or("functions outside [[target]]")?
-                    .functions = parse_string_array(v)
-            }
             "hashes" => {
                 current.as_mut().ok_or("hashes outside [[target]]")?.hashes = parse_string_array(v)
             }
@@ -182,6 +182,61 @@ fn parse_findings(text: &str) -> Result<Vec<Finding>, String> {
     Ok(out)
 }
 
+// ---- reading the public source -------------------------------------------
+
+/// Public function names in a target's `src/lib.rs`. They are already in the
+/// public source; the answer key no longer lists them. Only the names matter
+/// here, never which of them carries a bug.
+fn source_functions(target: &str) -> Result<Vec<String>, String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(target)
+        .join("src")
+        .join("lib.rs");
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| format!("cannot read target source {}: {e}", path.display()))?;
+    let mut names: Vec<String> = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        let Some(rest) = line.strip_prefix("pub fn ") else {
+            continue;
+        };
+        let name = rest
+            .split(|c: char| c == '(' || c.is_whitespace())
+            .next()
+            .unwrap_or("");
+        if !name.is_empty() && !names.iter().any(|n| n == name) {
+            names.push(name.to_string());
+        }
+    }
+    if names.is_empty() {
+        return Err(format!("no `pub fn` names found in {}", path.display()));
+    }
+    Ok(names)
+}
+
+/// The real (function, class) pairs for one target, found by recomputing the
+/// hash space. Decoys are random digests and never match.
+fn planted_pairs(
+    key: &AnswerKey,
+    name: &str,
+    target: &TargetKey,
+    functions: &[String],
+) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for function in functions {
+        for class in CLASSES {
+            if target
+                .hashes
+                .contains(&hash(&key.salt, name, function, class))
+            {
+                out.push((function.clone(), class.to_string()));
+            }
+        }
+    }
+    out
+}
+
 // ---- grading --------------------------------------------------------------
 
 fn main() -> ExitCode {
@@ -225,23 +280,40 @@ fn main() -> ExitCode {
         }
     };
 
+    // Resolve each target's public function names from its source, and the
+    // real planted pairs from the salted key. This is also the only way to
+    // know the maximum score, which the plain output deliberately omits.
+    let mut functions: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut planted: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    let mut max: i64 = 0;
+    for (name, target) in &key.targets {
+        let fns = match source_functions(name) {
+            Ok(f) => f,
+            Err(e) => return fail(&e),
+        };
+        let pairs = planted_pairs(&key, name, target, &fns);
+        max += pairs.len() as i64;
+        functions.insert(name.clone(), fns);
+        planted.insert(name.clone(), pairs);
+    }
+
     // Validate every finding before scoring, so a typo is an error, not a
     // silent false positive.
     for f in &findings {
-        let t = key
-            .targets
-            .get(&f.target)
-            .ok_or_else(|| format!("unknown target `{}` (known: {})", f.target, join_keys(&key)));
-        let t = match t {
-            Ok(t) => t,
-            Err(e) => return fail(&e),
-        };
-        if !t.functions.contains(&f.function) {
+        if !key.targets.contains_key(&f.target) {
             return fail(&format!(
-                "target `{}` has no function `{}` (known: {})",
+                "unknown target `{}` (known: {})",
+                f.target,
+                join_keys(&key)
+            ));
+        }
+        let target_functions = functions.get(&f.target).expect("resolved above");
+        if !target_functions.contains(&f.function) {
+            return fail(&format!(
+                "target `{}` has no function `{}` (public functions: {})",
                 f.target,
                 f.function,
-                t.functions.join(", ")
+                target_functions.join(", ")
             ));
         }
         if !CLASSES.contains(&f.class.as_str()) {
@@ -286,15 +358,14 @@ fn main() -> ExitCode {
         }
     }
 
-    let max: i64 = key.targets.values().map(|t| t.hashes.len() as i64).sum();
-
     println!("Blind audit: {}", findings_path.display());
     println!("  accepted findings : {accepted}");
     println!("  false positives   : {}", false_positives.len());
     if duplicates > 0 {
         println!("  duplicate entries : {duplicates} (ignored)");
     }
-    println!("  score             : {score} / {max}");
+    // No denominator: the real bug count is exactly what a blind audit hides.
+    println!("  score             : {score}");
 
     for (fn_, c) in &false_positives {
         println!("    - not a planted bug: {fn_} / {c}");
@@ -302,22 +373,19 @@ fn main() -> ExitCode {
 
     if reveal {
         println!("\n--reveal (do not share this output with a student):");
-        for (name, t) in &key.targets {
-            let mut planted = Vec::new();
-            for fn_ in &t.functions {
-                for c in CLASSES {
-                    if t.hashes.contains(&hash(&key.salt, name, fn_, c)) {
-                        planted.push(format!("{fn_} / {c}"));
-                    }
-                }
-            }
-            if planted.is_empty() {
-                println!("  {name}: no bugs (a correct submission is empty here)");
+        for (name, pairs) in &planted {
+            if pairs.is_empty() {
+                println!("  {name}: no planted bugs");
             } else {
-                println!("  {name}: {} bug(s): {}", planted.len(), planted.join("; "));
+                let list: Vec<String> = pairs
+                    .iter()
+                    .map(|(fn_, c)| format!("{fn_} / {c}"))
+                    .collect();
+                println!("  {name}: {} bug(s): {}", pairs.len(), list.join("; "));
             }
         }
         let missed = max - accepted;
+        println!("  total planted     : {max}");
         println!("  missed (total)    : {missed}");
     }
 

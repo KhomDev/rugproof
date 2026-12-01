@@ -1,8 +1,7 @@
 //! Blind target `gamma` test suite: honest use plus the attacker's moves.
 //!
-//! This crate is correct, so `check_exploits` returns `Ok(())` and every
-//! `exploit_*` attempt is rejected. A blind student who reports nothing here
-//! scores full marks; an invented finding is a false positive.
+//! `check_exploits` reports whether every `exploit_*` attempt was rejected.
+//! A blind student sees only that verdict, never the individual test names.
 extern crate gamma as tgt;
 
 use model::*;
@@ -112,8 +111,7 @@ fn check_exploits() -> Result<(), Vec<&'static str>> {
     }
 }
 
-/// CI runs this by exact name. On the zero-bug target it passes: every
-/// attack is rejected.
+/// CI runs this by exact name. It passes when every attack is rejected.
 #[test]
 #[ignore = "run by check_blind.sh"]
 fn ci_exploits_verdict() {

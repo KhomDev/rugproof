@@ -1,20 +1,19 @@
 # Rugproof blind-audit answer key.
-# Salted SHA-256 hashes of (salt NUL target NUL function NUL class).
-# Reading this file reveals nothing about which bugs exist or how many.
-version = 1
-salt = "05713a51cc9343d2f4ca871291ba00df3b1bedf598303805604955c6bda8f04c"
+# Salted SHA-256 hashes of (salt NUL target NUL function NUL class),
+# padded to the same LENGTH per target with random decoy entries.
+# Casual peeking tells you nothing; the key is not a secret (the salt
+# is here, and the answer space is small). See the workspace README.
+version = 2
+salt = "7ef9390f5e297d076b63c209541b746d33e4be0d86a7a4e8683bcea17d6817f8"
 
 [[target]]
 name = "alpha"
-functions = ["process_instruction"]
-hashes = ["4bdba321027914acd7af44caaee0b58f755bccd3d0d9935f1d66fd70d3b60b82", "230eab35877beefd9018ea806b379d18315ab4ac3964c0809402da938096007d"]
+hashes = ["4013be02d8e878d95483e7facf6adf7ea8386eeea00051b477b7ac52dcee3732", "05d4b23bd5e6287042a757ff0a47ae90040a4408e72ef413a77397aef0379277"]
 
 [[target]]
 name = "beta"
-functions = ["deposit", "withdraw"]
-hashes = ["ddc9cb8f05e4600d88e1fe8636e9a673fc94a1b7dc351561549b08a5403ad221", "b1e090b6532df2f53944ddcbe4c3b3344c0d16bca71e1d0374c81d023830d097"]
+hashes = ["34a94d14ae391acd467e0d8b944ee66517a3e3747baf4e4d24653faccf9b105f", "a1904f56c5550fac2fd9ecd2e5955e3c048a933c57107e10f90cdccaed1ebd1b"]
 
 [[target]]
 name = "gamma"
-functions = ["increment"]
-hashes = []
+hashes = ["7ab9ef69cd29a1449df7cc21f3dd38f37df9730141944182a1b3377740b71f8f", "71820759cedc292534b7a1bbf370f1f1de2b89699a2211a842ad9ae4aa72108b"]

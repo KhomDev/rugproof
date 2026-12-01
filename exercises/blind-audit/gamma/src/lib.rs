@@ -1,11 +1,11 @@
 //! Blind target `gamma`: a counter program (native style, guide 01).
 //!
-//! The honest and exploit tests are the same suite every blind target ships:
-//! this one is correct, so every exploit attempt is rejected. If you report
-//! nothing here, you score full marks; if you invent a finding, the false
-//! positive loses points.
+//! The honest and exploit tests are the same suite every blind target ships.
+//! Read `increment` like an auditor, write down what you found in
+//! `findings.toml`, and score it with the grader.
 //!
-//! This file is what deploys. You are not told how many bugs it has.
+//! This file is what deploys. There may be bugs, or there may be none. You
+//! are not told how many.
 //!
 //! Local toy only: no real addresses, no network, nothing to deploy.
 

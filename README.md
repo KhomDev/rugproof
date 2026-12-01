@@ -67,7 +67,7 @@ Every guide has a clearly headed **Exercises** section (eight graded items in 02
 | 02 | [Exercises](./02-anchor-deep-dive.md#exercises): incomplete Accounts struct, staking pool | [02-anchor-deep-dive](./exercises/02-anchor-deep-dive/README.md) | Airdrop: <details><summary>bug classes</summary>non-canonical PDA bump, missing `has_one`</details> |
 | 03 | [Exercises](./03-solana-security-deep-dive.md#exercises): core-program invariants, explorer checks, pool audit | [03-solana-security-deep-dive](./exercises/03-solana-security-deep-dive/README.md) | Share vault: <details><summary>bug classes</summary>arbitrary CPI, substituted token account</details> |
 | 04 | [Exercises](./04-advanced-security-and-exploits.md#exercises): incident quiz, token checklist, due-diligence report | [04-advanced-security-and-exploits](./exercises/04-advanced-security-and-exploits/README.md) | Lending market: <details><summary>bug classes</summary>spot-price oracle, limit ignores existing debt</details> |
-| 05 | [Blind audit](./exercises/blind-audit/README.md): find the bugs with no count, class or test name given | [blind-audit](./exercises/blind-audit/README.md) | **Blind mode**: three targets (one with **zero** bugs), scored from `findings.toml` by a salted-hash grader |
+| 05 | [Blind audit](./exercises/blind-audit/README.md): find the bugs with no count, class or test name given | [blind-audit](./exercises/blind-audit/README.md) | **Blind mode**: three targets, scored from `findings.toml` by a salted-hash grader |
 
 The capstone bug classes are **collapsed** above so a first read is not spoiled. Prefer the guided capstones first; the [blind-audit workspace](./exercises/blind-audit/README.md) withholds the count, the class and the test names on purpose.
 
