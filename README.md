@@ -60,13 +60,16 @@ Already fluent in Rust? Skim 00 and do its Level 3–4 exercises. Already shippi
 
 Every guide has a clearly headed **Exercises** section (eight graded items in 02–04; 00 and 01 have a longer levelled set). Hints and answers are in collapsible blocks. **Every guide also ships a runnable Cargo workspace** in [`exercises/`](./exercises/README.md): practice functions with a deep test suite (unit, property-based, adversarial, integration), plus a **capstone** where you spot the bug and then fix it.
 
-| Guide | In the guide | Runnable workspace | Capstone (two planted bugs each) |
+| Guide | In the guide | Runnable workspace | Capstone |
 | --- | --- | --- | --- |
-| 00 | [14. Exercises](./00-rust-fundamentals.md#exercises): fill in a real crate, spot red flags | [00-rust-fundamentals](./exercises/00-rust-fundamentals/README.md) | Points ledger: wrapping arithmetic, truncating cast |
-| 01 | [Exercises](./01-solana-foundations.md#exercises): account model, official programs, native vault, Anchor port | [01-solana-foundations](./exercises/01-solana-foundations/README.md) | Treasury: missing signer check, missing owner check |
-| 02 | [Exercises](./02-anchor-deep-dive.md#exercises): incomplete Accounts struct, staking pool | [02-anchor-deep-dive](./exercises/02-anchor-deep-dive/README.md) | Airdrop: non-canonical PDA bump, missing `has_one` |
-| 03 | [Exercises](./03-solana-security-deep-dive.md#exercises): core-program invariants, explorer checks, pool audit | [03-solana-security-deep-dive](./exercises/03-solana-security-deep-dive/README.md) | Share vault: arbitrary CPI, substituted token account |
-| 04 | [Exercises](./04-advanced-security-and-exploits.md#exercises): incident quiz, token checklist, due-diligence report | [04-advanced-security-and-exploits](./exercises/04-advanced-security-and-exploits/README.md) | Lending market: spot-price oracle, limit ignores existing debt |
+| 00 | [14. Exercises](./00-rust-fundamentals.md#exercises): fill in a real crate, spot red flags | [00-rust-fundamentals](./exercises/00-rust-fundamentals/README.md) | Points ledger: <details><summary>bug classes</summary>wrapping arithmetic, truncating cast</details> |
+| 01 | [Exercises](./01-solana-foundations.md#exercises): account model, official programs, native vault, Anchor port | [01-solana-foundations](./exercises/01-solana-foundations/README.md) | Treasury: <details><summary>bug classes</summary>missing signer check, missing owner check</details> |
+| 02 | [Exercises](./02-anchor-deep-dive.md#exercises): incomplete Accounts struct, staking pool | [02-anchor-deep-dive](./exercises/02-anchor-deep-dive/README.md) | Airdrop: <details><summary>bug classes</summary>non-canonical PDA bump, missing `has_one`</details> |
+| 03 | [Exercises](./03-solana-security-deep-dive.md#exercises): core-program invariants, explorer checks, pool audit | [03-solana-security-deep-dive](./exercises/03-solana-security-deep-dive/README.md) | Share vault: <details><summary>bug classes</summary>arbitrary CPI, substituted token account</details> |
+| 04 | [Exercises](./04-advanced-security-and-exploits.md#exercises): incident quiz, token checklist, due-diligence report | [04-advanced-security-and-exploits](./exercises/04-advanced-security-and-exploits/README.md) | Lending market: <details><summary>bug classes</summary>spot-price oracle, limit ignores existing debt</details> |
+| 05 | [Blind audit](./exercises/blind-audit/README.md): find the bugs with no count, class or test name given | [blind-audit](./exercises/blind-audit/README.md) | **Blind mode**: three targets (one with **zero** bugs), scored from `findings.toml` by a salted-hash grader |
+
+The capstone bug classes are **collapsed** above so a first read is not spoiled. Prefer the guided capstones first; the [blind-audit workspace](./exercises/blind-audit/README.md) withholds the count, the class and the test names on purpose.
 
 The workspaces need only [Rust](https://rustup.rs). This repo pins **1.95.0** in [`rust-toolchain.toml`](./rust-toolchain.toml) (rustup installs it when you enter the directory; leave your global rustup default alone). No validator, wallet or network:
 

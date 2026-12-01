@@ -50,6 +50,33 @@ jobs:
       - name: Dependency advisories (cargo audit)
         run: cargo audit
 
+  blind-audit:
+    name: Blind audits (exploit verdicts from salted key)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/blind-audit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/blind-audit
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy (targets and grader)
+        run: cargo clippy -p model -p grader -p alpha -p beta -p gamma --all-targets -- -D warnings
+      - name: Honest tests and hidden exploit verdicts (zero-bug target resists, flawed targets leak)
+        working-directory: .
+        run: bash exercises/scripts/check_blind.sh exercises/blind-audit
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Dependency advisories (cargo audit)
+        run: cargo audit
+
   generated:
     name: Starters and vulnerable capstones in sync
     runs-on: ubuntu-latest

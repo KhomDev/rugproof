@@ -1,0 +1,15 @@
+[package]
+name = "grader"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "grader"
+path = "src/main.rs"
+
+[dependencies]
+sha2 = "0.11"
+hex = "0.4"
+# No TOML crate: the key and findings schemas are tiny and parsed by hand
+# below, so the grader has no dependency it does not need.

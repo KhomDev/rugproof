@@ -4,11 +4,14 @@ Every Rugproof guide has a graded **Exercises** section in the guide itself, wit
 
 | Guide | Workspace | Exercises (tests) | Capstone: spot the bug, then fix it (tests) |
 | --- | --- | --- | --- |
-| 00 | [00-rust-fundamentals](./00-rust-fundamentals/README.md) | Lifetimes, overflow, errors, decoding, Borsh, discriminators, share math, `RefCell` (16) | **Points ledger**: wrapping arithmetic, truncating cast (8) |
-| 01 | [01-solana-foundations](./01-solana-foundations/README.md) | Rent, ownership, signers, the runtime's account rules, a native counter program (19) | **Treasury**: missing signer check, missing owner check (8) |
-| 02 | [02-anchor-deep-dive](./02-anchor-deep-dive/README.md) | Discriminators, `InitSpace`, `Account<T>` loading, PDAs and canonical bumps, `has_one`, a staking pool (19) | **Airdrop distributor**: non-canonical PDA bump, missing `has_one` (8) |
-| 03 | [03-solana-security-deep-dive](./03-solana-security-deep-dive/README.md) | Owner and duplicate checks, SPL Token transfer rules, arbitrary CPI, fake sysvars, re-init and revival, the audit checklist as code (17) | **Share vault**: arbitrary CPI, substituted token account (7) |
-| 04 | [04-advanced-security-and-exploits](./04-advanced-security-and-exploits/README.md) | TWAP and oracle checks, AMM math and slippage, vault inflation, flash-loan introspection, borrow limits, liquidation (17) | **Lending market**: spot-price oracle manipulation, limit ignores existing debt (8 shared + 3 solution unit tests) |
+| 00 | [00-rust-fundamentals](./00-rust-fundamentals/README.md) | Lifetimes, overflow, errors, decoding, Borsh, discriminators, share math, `RefCell` (16) | **Points ledger**: <details><summary>bug classes</summary>wrapping arithmetic, truncating cast</details> (8) |
+| 01 | [01-solana-foundations](./01-solana-foundations/README.md) | Rent, ownership, signers, the runtime's account rules, a native counter program (19) | **Treasury**: <details><summary>bug classes</summary>missing signer check, missing owner check</details> (8) |
+| 02 | [02-anchor-deep-dive](./02-anchor-deep-dive/README.md) | Discriminators, `InitSpace`, `Account<T>` loading, PDAs and canonical bumps, `has_one`, a staking pool (19) | **Airdrop distributor**: <details><summary>bug classes</summary>non-canonical PDA bump, missing `has_one`</details> (8) |
+| 03 | [03-solana-security-deep-dive](./03-solana-security-deep-dive/README.md) | Owner and duplicate checks, SPL Token transfer rules, arbitrary CPI, fake sysvars, re-init and revival, the audit checklist as code (17) | **Share vault**: <details><summary>bug classes</summary>arbitrary CPI, substituted token account</details> (7) |
+| 04 | [04-advanced-security-and-exploits](./04-advanced-security-and-exploits/README.md) | TWAP and oracle checks, AMM math and slippage, vault inflation, flash-loan introspection, borrow limits, liquidation (17) | **Lending market**: <details><summary>bug classes</summary>spot-price oracle manipulation, limit ignores existing debt</details> (8 shared + 3 solution unit tests) |
+| 05 | [blind-audit](./blind-audit/README.md) | Find the bugs with no count, class or test name given: a treasury, a share vault and a **zero-bug** counter, graded from `findings.toml` (9 + 3 hidden verdict tests) | Blind mode: the same targets, scored by the salted-hash grader (+1 true, −1 false positive) |
+
+A **blind audit** row above (the `blind-audit/` workspace) is the same capstone format with the answer key withheld and salted: see [its README](./blind-audit/README.md).
 
 ## Start here: how to do an exercise
 
