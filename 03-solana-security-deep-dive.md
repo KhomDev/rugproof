@@ -698,7 +698,7 @@ These runtime drills stay here. The full graded set for the guide is in [Exercis
 
 ### 8.1 Per-instruction audit checklist
 
-Use this while you read a protocol in part 5. For the full bug-class checklist (accounts, lifecycle, math, oracles, Token-2022, admin, upgrade authority, Rust/build), use [04, Part 3](./04-advanced-security-and-exploits.md#part-3-audit-checklist) — it is not copied here.
+Use this while you read a protocol in part 5. For the full bug-class checklist (accounts, lifecycle, math, oracles, Token-2022, admin, upgrade authority, Rust/build), use [04, Part 4](./04-advanced-security-and-exploits.md#part-4-audit-checklist) — it is not copied here.
 
 **Before the handlers (the §3.6 sheet)**
 
