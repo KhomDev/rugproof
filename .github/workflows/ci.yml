@@ -77,6 +77,30 @@ jobs:
       - name: Dependency advisories (cargo audit)
         run: cargo audit
 
+  diff-audit:
+    name: Diff audits (safe diff green, buggy diffs fail)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/diff-audit/base
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/diff-audit/base
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Base crate passes
+        run: cargo test
+      - name: Each patch applies; safe stays green, buggy ones fail
+        working-directory: .
+        run: bash exercises/scripts/check_diff_audit.sh exercises/diff-audit
+
   generated:
     name: Starters and vulnerable capstones in sync
     runs-on: ubuntu-latest

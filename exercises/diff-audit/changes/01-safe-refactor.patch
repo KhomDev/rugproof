@@ -1,0 +1,70 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -47,10 +47,25 @@ pub enum VaultError {
+     Overflow,
+ }
+ 
+-/// Deposit `amount` from the user's token account into the vault's.
+-///
+-/// Checks, in order: signer, the vault account is the vault's, the user
+-/// account is the signer's, then the checked move of funds.
++// PR "small cleanups": extract the mint+owner checks into one helper and reuse
++// it in both handlers. No behaviour change: the same checks, same order.
++fn check_token(acc: &TokenAccount, vault: &Vault, user: &Pubkey) -> Result<(), VaultError> {
++    if acc.mint != vault.mint {
++        return Err(VaultError::MintMismatch);
++    }
++    if acc.owner != *user {
++        return Err(VaultError::WrongAccount);
++    }
++    Ok(())
++}
++
++fn check_mint_only(acc: &TokenAccount, vault: &Vault) -> Result<(), VaultError> {
++    if acc.mint != vault.mint {
++        return Err(VaultError::MintMismatch);
++    }
++    Ok(())
++}
++
+ pub fn deposit(
+     vault: &mut Vault,
+     vault_token: &mut TokenAccount,
+@@ -62,12 +77,8 @@ pub fn deposit(
+     if !user_signed {
+         return Err(VaultError::MissingSigner);
+     }
+-    if vault_token.mint != vault.mint || user_token.mint != vault.mint {
+-        return Err(VaultError::MintMismatch);
+-    }
+-    if user_token.owner != *user {
+-        return Err(VaultError::WrongAccount);
+-    }
++    check_mint_only(vault_token, vault)?;
++    check_token(user_token, vault, user)?;
+     let left = user_token
+         .amount
+         .checked_sub(amount)
+@@ -81,7 +92,6 @@ pub fn deposit(
+     Ok(())
+ }
+ 
+-/// Withdraw `amount` shares from the vault to the user's token account.
+ pub fn withdraw(
+     vault: &mut Vault,
+     vault_token: &mut TokenAccount,
+@@ -93,12 +103,8 @@ pub fn withdraw(
+     if !user_signed {
+         return Err(VaultError::MissingSigner);
+     }
+-    if vault_token.mint != vault.mint || user_token.mint != vault.mint {
+-        return Err(VaultError::MintMismatch);
+-    }
+-    if user_token.owner != *user {
+-        return Err(VaultError::WrongAccount);
+-    }
++    check_mint_only(vault_token, vault)?;
++    check_token(user_token, vault, user)?;
+     let left = vault
+         .shares
+         .checked_sub(amount)

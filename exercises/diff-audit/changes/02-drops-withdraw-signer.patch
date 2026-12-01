@@ -1,0 +1,35 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -47,10 +47,9 @@ pub enum VaultError {
+     Overflow,
+ }
+ 
+-/// Deposit `amount` from the user's token account into the vault's.
+-///
+-/// Checks, in order: signer, the vault account is the vault's, the user
+-/// account is the signer's, then the checked move of funds.
++// PR "withdraw cleanup": the signer check "looked duplicated", so the author
++// removed it from `withdraw` only. Deposit still requires it, so the tests for
++// deposit stay green and only a withdrawal exploit fails.
+ pub fn deposit(
+     vault: &mut Vault,
+     vault_token: &mut TokenAccount,
+@@ -81,7 +80,6 @@ pub fn deposit(
+     Ok(())
+ }
+ 
+-/// Withdraw `amount` shares from the vault to the user's token account.
+ pub fn withdraw(
+     vault: &mut Vault,
+     vault_token: &mut TokenAccount,
+@@ -90,9 +88,7 @@ pub fn withdraw(
+     user_signed: bool,
+     amount: u64,
+ ) -> Result<(), VaultError> {
+-    if !user_signed {
+-        return Err(VaultError::MissingSigner);
+-    }
++    let _ = user_signed; // "unused now that the guard moved", says the PR
+     if vault_token.mint != vault.mint || user_token.mint != vault.mint {
+         return Err(VaultError::MintMismatch);
+     }
