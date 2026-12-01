@@ -13,6 +13,8 @@ Every Rugproof guide has a graded **Exercises** section in the guide itself, wit
 
 A **blind audit** row above (the `blind-audit/` workspace) is the same capstone format with the answer key withheld and salted: see [its README](./blind-audit/README.md).
 
+**Optional real-execution track.** [`sbf/`](./sbf/README.md) runs real Solana transactions through the embedded Agave SVM (LiteSVM) — genuine transfers, fees, rent and signature checks — without a validator. It is **opt-in**: it pulls in the Solana crates and builds a much larger tree, so the main path above still needs only Rust. It is also honest about what it cannot do here: testing a *custom* program in LiteSVM needs SBF `.so` bytes from `cargo build-sbf`, and that toolchain is broken on this repo's pinned Rust on Windows (details, versions and errors in [its README](./sbf/README.md)).
+
 ## Start here: how to do an exercise
 
 Every exercise has a **task card**: a doc-comment block directly above its function in `starter/src/lib.rs` (the capstone's card is at the top of `capstone/src/lib.rs`). It gives the goal, the concept, what to implement, the rules the tests enforce (with the exact error each case must return), the command to run, what "done" means, and tiered hints. The card is the quickest way to see what a test wants without reading the whole test file.

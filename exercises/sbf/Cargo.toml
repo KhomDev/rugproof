@@ -1,0 +1,27 @@
+[workspace]
+members = ["builtin-basics"]
+resolver = "2"
+
+# Versions are pinned to what actually builds on this repo's toolchain
+# (rust-toolchain.toml: 1.95.0). See README.md "Why these versions" and the
+# top-level PR's "Known limitations". In short:
+#   litesvm 0.16.0      <- newest release whose Agave deps compile on rustc 1.95.0
+#                          (0.17 and 0.18 require rustc 1.97.1 / 1.98.1)
+#   solana-*  granular  <- matching majors that litesvm 0.16.0 depends on, so
+#                          Message/Transaction/Hash resolve to ONE crate version
+# Do not bump one without the other; see README.md.
+[workspace.dependencies]
+litesvm = "0.16.0"
+solana-address = "2.6"
+solana-hash = "4.0"
+solana-message = "4.2"
+solana-transaction = "4.1"
+solana-instruction = "3.4"
+solana-keypair = "3.1"
+solana-signer = "3.0"
+solana-system-interface = "3"
+solana-account = "4.3"
+solana-signature = "3"
+
+[profile.dev]
+overflow-checks = true

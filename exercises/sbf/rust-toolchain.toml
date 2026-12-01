@@ -1,0 +1,7 @@
+# This opt-in track is pinned exactly like the rest of the repo.
+# LiteSVM 0.16.0 is the newest release whose Agave dependencies compile on
+# 1.95.0; newer ones require rustc 1.97.1+. See ../README.md "Why these
+# versions".
+[toolchain]
+channel = "1.95.0"
+components = ["rustfmt", "clippy"]

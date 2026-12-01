@@ -1,0 +1,46 @@
+name: SBF (real-execution track, opt-in)
+
+# This workflow is deliberately SEPARATE from ci.yml so the existing exercise
+# matrix is never slowed down. It only runs when files under exercises/sbf/**
+# change, or when a maintainer triggers it by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "exercises/sbf/**"
+      - ".github/workflows/sbf.yml"
+  pull_request:
+    paths:
+      - "exercises/sbf/**"
+      - ".github/workflows/sbf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  builtin-basics:
+    name: LiteSVM builtins (real transactions)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/sbf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/sbf
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy -p builtin-basics --all-targets -- -D warnings
+      - name: Real execution tests (transfers, fees, rent, sigverify)
+        run: cargo test -p builtin-basics
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Dependency advisories (cargo audit; documented ignores in .cargo/audit.toml)
+        run: cargo audit
