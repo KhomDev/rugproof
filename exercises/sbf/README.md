@@ -23,7 +23,7 @@ cargo test -p builtin-basics   # real transfers, fees, rent and sigverify
 
 ## What is verified to build, and what is not (read this)
 
-The repo pins **Rust 1.95.0** in [`rust-toolchain.toml`](../../rust-toolchain.toml). Every Solana/LiteSVM version below was checked against **crates.io and the GitHub releases API on 2026-12-01**, and the ones that do not build on 1.95.0 are listed with the exact error so you can see the constraint rather than trust a claim.
+The repo pins **Rust 1.95.0** in [`rust-toolchain.toml`](../../rust-toolchain.toml). Every Solana/LiteSVM version below was checked against **crates.io and the GitHub releases API on 2026-12-01**, and the ones that do not build on 1.95.0 are listed with the exact error so you can see the constraint rather than trust a claim. The repo-wide pins (Anchor, Agave, Rust) live in [`versions.toml`](../../versions.toml), which a monthly workflow checks; the LiteSVM pin is tracked there too.
 
 | Component | Version chosen | Why this one | Verified |
 | --- | --- | --- | --- |

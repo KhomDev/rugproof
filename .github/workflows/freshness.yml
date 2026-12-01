@@ -1,0 +1,77 @@
+name: Versions freshness
+
+# Monthly drift check for the tool versions the guides claim. The single source
+# of truth is versions.toml; this workflow never edits it. When a pin drifts it
+# opens exactly ONE tracking issue (or updates that same issue), and closes it
+# when everything is current again.
+#
+# Permissions are the narrowest that allow it: read the repo, write issues. No
+# other secrets.
+
+on:
+  schedule:
+    - cron: "17 6 1 * *" # 06:17 UTC on the 1st of every month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Compare pins with latest releases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the drift check
+        id: drift
+        run: |
+          set +e
+          python exercises/scripts/check_versions.py > report.md
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          cat report.md
+
+      - name: Open or update the single tracking issue
+        if: steps.drift.outputs.exit == '10'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const report = fs.readFileSync('report.md', 'utf8');
+            const marker = '<!-- rugproof-versions-freshness -->';
+            const title = 'Versions freshness: pins have drifted';
+            const body = `${marker}\nMonthly check (${new Date().toISOString().slice(0,10)}). One or more pins in \`versions.toml\` no longer match the latest release.\n\n${report}\n\nBump the pin(s) in \`versions.toml\` and the matching README/guide sentence, then this issue will close automatically.`;
+            const { owner, repo } = context.repo;
+            const open = await github.rest.issues.listForRepo({
+              owner, repo, state: 'open', labels: 'versions',
+            });
+            const existing = open.data.find(i => i.title === title);
+            if (existing) {
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, body });
+              core.info(`Updated issue #${existing.number}`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner, repo, title, body, labels: ['versions'],
+              });
+              core.info(`Opened issue #${created.data.number}`);
+            }
+
+      - name: Close the tracking issue when everything is current
+        if: steps.drift.outputs.exit != '10'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const open = await github.rest.issues.listForRepo({
+              owner, repo, state: 'open', labels: 'versions',
+            });
+            for (const i of open.data) {
+              await github.rest.issues.update({
+                owner, repo, issue_number: i.number, state: 'closed',
+              });
+              core.info(`Closed issue #${i.number}`);
+            }

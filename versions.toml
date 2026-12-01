@@ -1,0 +1,47 @@
+# Single source of truth for the tool versions the guides claim.
+#
+# The README and the guides say "Anchor 1.x, Agave master, the p-token program,
+# as of November 2026". This file is what that sentence MEANS. Every version
+# below was read from a primary source (crates.io API or the project's GitHub
+# releases) on the date in `checked` and is cited in `source`.
+#
+# The `freshness` GitHub workflow (monthly + workflow_dispatch) compares these
+# pins with the latest releases and opens/updates ONE issue when they drift. It
+# never edits this file; a maintainer bumps a pin here and the README text with
+# it, after checking the release notes.
+#
+# Verify by hand (the same calls the workflow makes):
+#   curl -s https://crates.io/api/v1/crates/anchor-lang | jq .crate.max_stable_version
+#   gh release view --repo anza-xyz/agave --json tagName
+
+schema = 1
+checked = "2026-12-01"
+
+[tools.anchor]
+# Anchor framework: the guides target "Anchor 1.x".
+version = "1.2.2"
+source = "https://crates.io/api/v1/crates/anchor-lang (max_stable_version); GitHub release coral-xyz/anchor v1.2.2, 2026-10-28"
+
+[tools.agave]
+# Agave: the guides say "Agave master". The release the runtime notes track.
+version = "4.4.2"
+source = "GitHub release anza-xyz/agave v4.4.2, 2026-11-27"
+
+[tools.solana_cli]
+# The Agave/Solana CLI. The pin tracks the Agave release line; the bundled
+# `cargo build-sbf` and platform-tools are the constraint the SBF README
+# documents (see exercises/sbf/README.md).
+version = "4.4.2"
+source = "Matches the Agave v4.4.2 release; `solana --version` on a matching install prints the CLI + Agave line"
+
+[tools.litesvm]
+# LiteSVM, pinned in the opt-in real-execution track. The guides' main path does
+# not use it; exercises/sbf/Cargo.toml explains why 0.16.0, not the latest.
+track_version = "0.16.0"
+latest_version = "0.18.3"
+source = "https://crates.io/api/v1/crates/litesvm (max_stable_version 0.18.3; 0.16.0 is the newest that builds on rustc 1.95.0)"
+
+[tools.rust]
+# The pinned toolchain, from rust-toolchain.toml. Not auto-bumped here.
+version = "1.95.0"
+source = "rust-toolchain.toml"
