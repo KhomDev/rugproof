@@ -111,14 +111,20 @@ fn counter(name: &str, program_byte: u8) -> Counter {
     }
 }
 
-fn increment(program_id: Address, state: Address, authority: Address, amount: u64) -> Instruction {
+fn increment(
+    program_id: Address,
+    state: Address,
+    authority: Address,
+    amount: u64,
+    authority_signer: bool,
+) -> Instruction {
     let mut data = vec![1u8];
     data.extend_from_slice(&amount.to_le_bytes());
     Instruction {
         program_id,
         accounts: vec![
             AccountMeta::new(state, false),
-            AccountMeta::new_readonly(authority, false),
+            AccountMeta::new_readonly(authority, authority_signer),
         ],
         data,
     }
@@ -132,7 +138,7 @@ fn count(c: &Counter) -> u64 {
 #[test]
 fn honest_counter_increments_on_flawed_build() {
     let mut c = counter("counter_flawed", COUNTER_PROGRAM);
-    let ix = increment(c.program_id, c.state, c.alice.pubkey(), 5);
+    let ix = increment(c.program_id, c.state, c.alice.pubkey(), 5, true);
     assert!(send(&mut c.svm, &c.payer, &[&c.payer, &c.alice], ix));
     assert_eq!(count(&c), 5);
 }
@@ -140,7 +146,7 @@ fn honest_counter_increments_on_flawed_build() {
 #[test]
 fn honest_counter_increments_on_fixed_build() {
     let mut c = counter("counter_fixed", COUNTER_FIXED_PROGRAM);
-    let ix = increment(c.program_id, c.state, c.alice.pubkey(), 5);
+    let ix = increment(c.program_id, c.state, c.alice.pubkey(), 5, true);
     assert!(send(&mut c.svm, &c.payer, &[&c.payer, &c.alice], ix));
     assert_eq!(count(&c), 5);
 }
@@ -150,7 +156,7 @@ fn exploit_unsigned_authority_increments_the_flawed_counter() {
     let mut c = counter("counter_flawed", COUNTER_PROGRAM);
     // Alice is named as the authority but does not sign; the payer's
     // transaction is the only signature.
-    let ix = increment(c.program_id, c.state, c.alice.pubkey(), 5);
+    let ix = increment(c.program_id, c.state, c.alice.pubkey(), 5, false);
     assert!(
         send(&mut c.svm, &c.payer, &[&c.payer], ix),
         "the flawed program should accept the unsigned authority"
@@ -161,7 +167,7 @@ fn exploit_unsigned_authority_increments_the_flawed_counter() {
 #[test]
 fn exploit_unsigned_authority_is_rejected_by_the_fixed_counter() {
     let mut c = counter("counter_fixed", COUNTER_FIXED_PROGRAM);
-    let ix = increment(c.program_id, c.state, c.alice.pubkey(), 5);
+    let ix = increment(c.program_id, c.state, c.alice.pubkey(), 5, false);
     assert!(
         !send(&mut c.svm, &c.payer, &[&c.payer], ix),
         "the fixed program must reject an unsigned authority"
@@ -239,6 +245,7 @@ fn withdraw(
     authority: Address,
     destination: Address,
     amount: u64,
+    authority_signer: bool,
 ) -> Instruction {
     let mut data = vec![1u8];
     data.extend_from_slice(&amount.to_le_bytes());
@@ -247,7 +254,7 @@ fn withdraw(
         accounts: vec![
             AccountMeta::new_readonly(state, false),
             AccountMeta::new(vault, false),
-            AccountMeta::new_readonly(authority, false),
+            AccountMeta::new_readonly(authority, authority_signer),
             AccountMeta::new(destination, false),
         ],
         data,
@@ -268,6 +275,7 @@ fn honest_vault_withdraws_on_flawed_build() {
         v.alice.pubkey(),
         v.destination.pubkey(),
         400,
+        true,
     );
     assert!(send(&mut v.svm, &v.payer, &[&v.payer, &v.alice], ix));
     assert_eq!(lamports(&v.svm, &v.vault), 999_600);
@@ -287,6 +295,7 @@ fn honest_vault_withdraws_on_fixed_build() {
         v.alice.pubkey(),
         v.destination.pubkey(),
         400,
+        true,
     );
     assert!(send(&mut v.svm, &v.payer, &[&v.payer, &v.alice], ix));
     assert_eq!(lamports(&v.svm, &v.vault), 999_600);
@@ -307,6 +316,7 @@ fn exploit_unsigned_withdraw_drains_the_flawed_vault() {
         v.alice.pubkey(),
         v.destination.pubkey(),
         400,
+        false,
     );
     assert!(
         send(&mut v.svm, &v.payer, &[&v.payer], ix),
@@ -330,6 +340,7 @@ fn exploit_unsigned_withdraw_is_rejected_by_the_fixed_vault() {
         v.alice.pubkey(),
         v.destination.pubkey(),
         400,
+        false,
     );
     assert!(
         !send(&mut v.svm, &v.payer, &[&v.payer], ix),
