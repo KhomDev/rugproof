@@ -8,10 +8,11 @@ use litesvm::LiteSVM;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 
-/// Rent-exempt minimum for a 0-data System account. A transfer that leaves a
-/// new account below this fails with `InsufficientFundsForRent`, so tests
-/// that create accounts send at least this much.
-const RENT_MIN: u64 = 1_000_000;
+/// Rent-exempt minimum for a 0-data System account: 890,880 lamports under the
+/// runtime's default rent parameters. A transfer that leaves a new account
+/// below this fails with `InsufficientFundsForRent`, so tests that create
+/// accounts send at least this much.
+const RENT_MIN: u64 = 890_880;
 
 #[test]
 fn sysvar_and_blockhash_are_available() {
