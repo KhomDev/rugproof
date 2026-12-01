@@ -1,0 +1,19 @@
+# Rugproof blind-audit answer key.
+# Salted SHA-256 hashes of (salt NUL target NUL function NUL class),
+# padded to the same LENGTH per target with random decoy entries.
+# Casual peeking tells you nothing; the key is not a secret (the salt
+# is here, and the answer space is small). See the workspace README.
+version = 2
+salt = "7ef9390f5e297d076b63c209541b746d33e4be0d86a7a4e8683bcea17d6817f8"
+
+[[target]]
+name = "alpha"
+hashes = ["4013be02d8e878d95483e7facf6adf7ea8386eeea00051b477b7ac52dcee3732", "05d4b23bd5e6287042a757ff0a47ae90040a4408e72ef413a77397aef0379277"]
+
+[[target]]
+name = "beta"
+hashes = ["34a94d14ae391acd467e0d8b944ee66517a3e3747baf4e4d24653faccf9b105f", "a1904f56c5550fac2fd9ecd2e5955e3c048a933c57107e10f90cdccaed1ebd1b"]
+
+[[target]]
+name = "gamma"
+hashes = ["7ab9ef69cd29a1449df7cc21f3dd38f37df9730141944182a1b3377740b71f8f", "71820759cedc292534b7a1bbf370f1f1de2b89699a2211a842ad9ae4aa72108b"]

@@ -1,0 +1,3 @@
+# Keep diff-audit patches byte-exact so `git apply` works on every platform.
+# CRLF conversion would change the context bytes and make `git apply` skip them.
+exercises/diff-audit/changes/*.patch text eol=lf

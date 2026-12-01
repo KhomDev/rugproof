@@ -1,0 +1,14 @@
+[package]
+name = "counter_flawed"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+solana-program = "2.1"
+
+# Built by `cargo build-sbf`, not by the host workspace.
+[workspace]

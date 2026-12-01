@@ -1,0 +1,11 @@
+[workspace]
+members = ["model", "flawed", "fixed", "invariant", "solution"]
+resolver = "2"
+
+[workspace.dependencies]
+proptest = "1"
+
+[profile.dev]
+overflow-checks = true
+[profile.release]
+overflow-checks = true

@@ -45,7 +45,7 @@ Every guide starts with a **Prerequisites / This file covers / This file does no
 | 01 | [**Solana Foundations: Rust and Solana Concepts in Code**](./01-solana-foundations.md) | See transactions, accounts and PDAs as structs (Rust itself stays in 00); write a native vault by hand; port it to Anchor; write your first proof-of-check test in LiteSVM; practise a first read-only look at official programs | 4–6 weeks with exercises |
 | 02 | [**Anchor Framework Deep-Dive**](./02-anchor-deep-dive.md) | Read an Anchor program as the code it expands into: instruction lifecycle, every account type and constraint, CPIs, zero-copy, Token-2022, IDLs, 14 Anchor-specific bug patterns. [Eight exercises](./02-anchor-deep-dive.md#exercises), from a red-flag Accounts struct to a staking pool | 2–3 weeks |
 | 03 | [**Solana Security Deep-Dive: From Account Model to Agave Runtime**](./03-solana-security-deep-dive.md) | Recite the runtime's account-model invariants; know what the core programs check and what they don't; verify upgrade authority, mint/freeze/fee/hook switches and LP holders with explorers and the CLI; trace privilege flow through CPIs; read an AMM, a lending market and a perp DEX; follow a transaction through Agave. [Eight exercises](./03-solana-security-deep-dive.md#exercises) | 8–12 weeks |
-| 04 | [**Advanced Solana Security and Real-World Exploits**](./04-advanced-security-and-exploits.md) | Spot 16 bug classes with a short, annotated vulnerable snippet next to the fix; explain Wormhole, Cashio, Crema, Nirvana, Mango, Solend, Raydium, Slope and Loopscale in account-model terms (every figure sourced); run the full audit checklist; write a capstone due-diligence report | 2–4 weeks |
+| 04 | [**Advanced Solana Security and Real-World Exploits**](./04-advanced-security-and-exploits.md) | Spot 16 bug classes with a short, annotated vulnerable snippet next to the fix; read **rug anatomy** (the switches a seller keeps) as one checklist; explain Wormhole, Cashio, Crema, Nirvana, Mango, Solend, Raydium, Cypher, Slope, Loopscale, Pump.fun, DEXX, the @solana/web3.js supply chain, the ZK ElGamal program bugs and Drift (April 2026) in account-model terms (every figure sourced); run the full audit checklist; write a capstone due-diligence report | 2–4 weeks |
 
 Already fluent in Rust? Skim 00 and do its Level 3–4 exercises. Already shipping Anchor programs? Start at 03, then 04.
 
@@ -60,13 +60,16 @@ Already fluent in Rust? Skim 00 and do its Level 3–4 exercises. Already shippi
 
 Every guide has a clearly headed **Exercises** section (eight graded items in 02–04; 00 and 01 have a longer levelled set). Hints and answers are in collapsible blocks. **Every guide also ships a runnable Cargo workspace** in [`exercises/`](./exercises/README.md): practice functions with a deep test suite (unit, property-based, adversarial, integration), plus a **capstone** where you spot the bug and then fix it.
 
-| Guide | In the guide | Runnable workspace | Capstone (two planted bugs each) |
+| Guide | In the guide | Runnable workspace | Capstone |
 | --- | --- | --- | --- |
-| 00 | [14. Exercises](./00-rust-fundamentals.md#exercises): fill in a real crate, spot red flags | [00-rust-fundamentals](./exercises/00-rust-fundamentals/README.md) | Points ledger: wrapping arithmetic, truncating cast |
-| 01 | [Exercises](./01-solana-foundations.md#exercises): account model, official programs, native vault, Anchor port | [01-solana-foundations](./exercises/01-solana-foundations/README.md) | Treasury: missing signer check, missing owner check |
-| 02 | [Exercises](./02-anchor-deep-dive.md#exercises): incomplete Accounts struct, staking pool | [02-anchor-deep-dive](./exercises/02-anchor-deep-dive/README.md) | Airdrop: non-canonical PDA bump, missing `has_one` |
-| 03 | [Exercises](./03-solana-security-deep-dive.md#exercises): core-program invariants, explorer checks, pool audit | [03-solana-security-deep-dive](./exercises/03-solana-security-deep-dive/README.md) | Share vault: arbitrary CPI, substituted token account |
-| 04 | [Exercises](./04-advanced-security-and-exploits.md#exercises): incident quiz, token checklist, due-diligence report | [04-advanced-security-and-exploits](./exercises/04-advanced-security-and-exploits/README.md) | Lending market: spot-price oracle, limit ignores existing debt |
+| 00 | [14. Exercises](./00-rust-fundamentals.md#exercises): fill in a real crate, spot red flags | [00-rust-fundamentals](./exercises/00-rust-fundamentals/README.md) | Points ledger: <details><summary>bug classes</summary>wrapping arithmetic, truncating cast</details> |
+| 01 | [Exercises](./01-solana-foundations.md#exercises): account model, official programs, native vault, Anchor port | [01-solana-foundations](./exercises/01-solana-foundations/README.md) | Treasury: <details><summary>bug classes</summary>missing signer check, missing owner check</details> |
+| 02 | [Exercises](./02-anchor-deep-dive.md#exercises): incomplete Accounts struct, staking pool | [02-anchor-deep-dive](./exercises/02-anchor-deep-dive/README.md) | Airdrop: <details><summary>bug classes</summary>non-canonical PDA bump, missing `has_one`</details> |
+| 03 | [Exercises](./03-solana-security-deep-dive.md#exercises): core-program invariants, explorer checks, pool audit | [03-solana-security-deep-dive](./exercises/03-solana-security-deep-dive/README.md) | Share vault: <details><summary>bug classes</summary>arbitrary CPI, substituted token account</details> |
+| 04 | [Exercises](./04-advanced-security-and-exploits.md#exercises): incident quiz, token checklist, due-diligence report | [04-advanced-security-and-exploits](./exercises/04-advanced-security-and-exploits/README.md) | Lending market: <details><summary>bug classes</summary>spot-price oracle, limit ignores existing debt</details> |
+| Blind | [Blind audit](./exercises/blind-audit/README.md): find the bugs with no count, class or test name given | [blind-audit](./exercises/blind-audit/README.md) | **Blind mode**: three targets, scored from `findings.toml` by a salted-hash grader |
+
+The capstone bug classes are **collapsed** above so a first read is not spoiled. Prefer the guided capstones first; the [blind-audit workspace](./exercises/blind-audit/README.md) withholds the count, the class and the test names on purpose.
 
 The workspaces need only [Rust](https://rustup.rs). This repo pins **1.95.0** in [`rust-toolchain.toml`](./rust-toolchain.toml) (rustup installs it when you enter the directory; leave your global rustup default alone). No validator, wallet or network:
 
@@ -109,7 +112,7 @@ Guides 01–03 tag claims so you know how much to trust them:
 - **[Likely]**: strong evidence, but may drift between versions
 - **[Guessing]**: the author's inference; verify before relying on it
 
-Solana moves fast. These guides track **Anchor 1.x** (with notes on 0.29–0.32), **Agave `master`** and the **p-token** Token program as of **November 2026**. Always check the version your target actually uses (`Cargo.lock`, feature gates) before writing a finding.
+Solana moves fast. These guides track **Anchor 1.x** (with notes on 0.29–0.32), **Agave**, and the **p-token** Token program; the exact pins are in [`versions.toml`](./versions.toml) (single source of truth: Anchor 1.2.2, Agave 4.4.2, pinned Rust 1.95.0; the opt-in SBF track pins Rust 1.97.1), which a monthly workflow checks against the latest releases and opens one tracking issue when they drift. Always check the version your target actually uses (`Cargo.lock`, feature gates) before writing a finding.
 
 ## Contributing
 

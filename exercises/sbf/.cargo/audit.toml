@@ -1,0 +1,21 @@
+# TOML config for the opt-in real-execution track (cargo-audit 0.23 schema).
+#
+# The Solana/LiteSVM dependency tree pins curve25519-dalek 4.1.3 through
+# ed25519-dalek 2.2.0 (itself pinned by solana-keypair 3.1.2). That advisory
+# cannot be fixed without forking the chain, so it is recorded here, not
+# hidden. This track signs THROWAWAY keypairs in host tests; it never touches
+# a real key, a validator, or a network. The main path (exercises/0*) has no
+# such advisory.
+
+[advisories]
+# Informational advisories (unmaintained/yanked) are reported but do not fail
+# the run; only real vulnerabilities do.
+informational_warnings = ["unmaintained"]
+
+# RUSTSEC-2026-0620: curve25519-dalek 4.1.3, "Scalar Multiplication Arithmetic
+# Bug in AVX-512 Backend". Fixed in 5.1.0, but ed25519-dalek 2.2.0 (via
+# solana-keypair 3.1.2) requires ^4. No key here is secret or reused, and the
+# AVX-512 scalar path is not exercised by host tests of throwaway signers.
+ignore = [
+    "RUSTSEC-2026-0620",
+]

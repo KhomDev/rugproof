@@ -50,6 +50,79 @@ jobs:
       - name: Dependency advisories (cargo audit)
         run: cargo audit
 
+  blind-audit:
+    name: Blind audits (exploit verdicts from salted key)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/blind-audit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/blind-audit
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy (targets and grader)
+        run: cargo clippy -p model -p grader -p alpha -p beta -p gamma --all-targets -- -D warnings
+      - name: Honest tests and hidden exploit verdicts
+        working-directory: .
+        run: bash exercises/scripts/check_blind.sh exercises/blind-audit
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Dependency advisories (cargo audit)
+        run: cargo audit
+
+  diff-audit:
+    name: Diff audits (safe diff green, buggy diffs fail)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/diff-audit/base
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/diff-audit/base
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Base crate compiles (its shipped weakness is checked below)
+        run: cargo test --no-run
+      - name: Base and each patch have the expected pass/fail set
+        working-directory: .
+        run: bash exercises/scripts/check_diff_audit.sh exercises/diff-audit
+
+  invariant:
+    name: Invariant capstone (reference solvable, student fails until written)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/invariant
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/invariant
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy (all crates)
+        run: cargo clippy -p model -p flawed -p fixed -p solution -p invariant --all-targets -- -D warnings
+      - name: Invariant capstone (reference passes both obligations, student fails until written)
+        working-directory: .
+        run: bash exercises/scripts/check_invariant.sh exercises/invariant
+
   generated:
     name: Starters and vulnerable capstones in sync
     runs-on: ubuntu-latest

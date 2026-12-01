@@ -1,0 +1,13 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -90,9 +90,7 @@ pub fn withdraw(
+     amount: u64,
+ ) -> Result<(), VaultError> {
+     let _ = user;
+-    if !user_signed {
+-        return Err(VaultError::MissingSigner);
+-    }
++    let _ = user_signed;
+     if vault_token.mint != vault.mint {
+         return Err(VaultError::MintMismatch);
+     }

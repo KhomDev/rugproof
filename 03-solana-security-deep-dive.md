@@ -336,7 +336,7 @@ Walk this list on every mint a protocol will hold, reward, or price against. Lay
 4. A burned *minimum liquidity* share that some AMMs mint into a permanent lock (look for this in `initialize` — part 5.1 flags it in Raydium CP-Swap) is not the same as "the team cannot withdraw the rest of the LP." Record both.
 5. If there is no LP token because the market is a different design (lending reserves, a perp, an order book), say so and inspect who can withdraw the reserves instead of forcing an LP-lock story onto it.
 
-Write the answers down before you read a single handler. The leftover trust assumptions become the first page of a due-diligence report ([04, capstone](./04-advanced-security-and-exploits.md#exercises)).
+Write the answers down before you read a single handler. The leftover trust assumptions become the first page of a due-diligence report ([04, capstone](./04-advanced-security-and-exploits.md#exercises)). For the specific "rug levers" a seller keeps (live mint authority, freeze authority, Token-2022 permanent delegate and transfer-hook fees, unlocked or team-held LP, a mutable upgrade authority, and bonding-curve migration), the one home is [04 §1.17 Rug anatomy](./04-advanced-security-and-exploits.md#117-rug-anatomy-the-switches-a-seller-keeps); this section is the tool list it tells you to use.
 
 ## 4. CPIs and how privileges flow
 
@@ -698,7 +698,7 @@ These runtime drills stay here. The full graded set for the guide is in [Exercis
 
 ### 8.1 Per-instruction audit checklist
 
-Use this while you read a protocol in part 5. For the full bug-class checklist (accounts, lifecycle, math, oracles, Token-2022, admin, upgrade authority, Rust/build), use [04, Part 3](./04-advanced-security-and-exploits.md#part-3-audit-checklist) — it is not copied here.
+Use this while you read a protocol in part 5. For the full bug-class checklist (accounts, lifecycle, math, oracles, Token-2022, admin, upgrade authority, Rust/build), use [04, Part 4](./04-advanced-security-and-exploits.md#part-4-audit-checklist) — it is not copied here.
 
 **Before the handlers (the §3.6 sheet)**
 

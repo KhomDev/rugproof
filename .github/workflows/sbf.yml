@@ -1,0 +1,79 @@
+name: SBF (real-execution track, opt-in)
+
+# This workflow is deliberately SEPARATE from ci.yml so the existing exercise
+# matrix is never slowed down. It only runs when files under exercises/sbf/**
+# change, or when a maintainer triggers it by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "exercises/sbf/**"
+      - ".github/workflows/sbf.yml"
+  pull_request:
+    paths:
+      - "exercises/sbf/**"
+      - ".github/workflows/sbf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  builtin-basics:
+    name: LiteSVM builtins (real transactions)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/sbf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/sbf
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Format the SBF program crates
+        run: |
+          for p in counter-flawed counter-fixed vault-flawed vault-fixed; do
+            cargo fmt --manifest-path "programs/$p/Cargo.toml" -- --check
+          done
+      - name: Clippy
+        run: cargo clippy -p builtin-basics -p sbf-tests --all-targets -- -D warnings
+      - name: Real execution tests (transfers, fees, rent, sigverify)
+        run: cargo test -p builtin-basics
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Dependency advisories (cargo audit; documented ignores in .cargo/audit.toml)
+        run: cargo audit
+
+  sbf-programs:
+    name: Native SBF programs in LiteSVM (Linux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/sbf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/sbf
+      - name: Install the Solana CLI (cargo build-sbf), pinned to Agave 4.4.2
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.4.2/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Show the SBF toolchain
+        run: cargo build-sbf --version
+      - name: Build the four SBF programs
+        run: |
+          for p in counter-flawed counter-fixed vault-flawed vault-fixed; do
+            cargo build-sbf --manifest-path "programs/$p/Cargo.toml" --sbf-out-dir programs/deploy
+          done
+      - name: Real SBF programs in LiteSVM (honest + exploit)
+        run: cargo test -p sbf-tests

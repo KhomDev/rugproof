@@ -1,0 +1,37 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -46,6 +46,13 @@ pub enum VaultError {
+     Overflow,
+ }
+ 
++fn check_vault_mint(acc: &TokenAccount, vault: &Vault) -> Result<(), VaultError> {
++    if acc.mint != vault.mint {
++        return Err(VaultError::MintMismatch);
++    }
++    Ok(())
++}
++
+ /// Deposit `amount` from the user's token account into the vault's.
+ pub fn deposit(
+     vault: &mut Vault,
+@@ -58,7 +65,8 @@ pub fn deposit(
+     if !user_signed {
+         return Err(VaultError::MissingSigner);
+     }
+-    if vault_token.mint != vault.mint || user_token.mint != vault.mint {
++    check_vault_mint(vault_token, vault)?;
++    if user_token.mint != vault.mint {
+         return Err(VaultError::MintMismatch);
+     }
+     if user_token.owner != *user {
+@@ -93,9 +101,7 @@ pub fn withdraw(
+     if !user_signed {
+         return Err(VaultError::MissingSigner);
+     }
+-    if vault_token.mint != vault.mint {
+-        return Err(VaultError::MintMismatch);
+-    }
++    check_vault_mint(vault_token, vault)?;
+     let left = vault
+         .shares
+         .checked_sub(amount)

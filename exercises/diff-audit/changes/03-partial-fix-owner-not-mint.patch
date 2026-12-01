@@ -1,0 +1,12 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -96,6 +96,9 @@ pub fn withdraw(
+     if vault_token.mint != vault.mint {
+         return Err(VaultError::MintMismatch);
+     }
++    if user_token.owner != *user {
++        return Err(VaultError::WrongAccount);
++    }
+     let left = vault
+         .shares
+         .checked_sub(amount)

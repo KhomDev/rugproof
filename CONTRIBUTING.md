@@ -5,6 +5,7 @@ Thanks for helping make Rugproof better. Corrections, clearer explanations, fixe
 ## Ground rules
 
 - **Cite your source.** For technical claims, link the docs page, source file and line, SIMD, or release note. For incidents, link a post-mortem, regulator filing or security-firm analysis. Unsourced dollar figures or dates won't be merged.
+- **Bump versions in one place.** The tool versions the guides claim (Anchor, Agave, pinned Rust, LiteSVM) live in [`versions.toml`](./versions.toml). When a release moves a pin, update `versions.toml` and the matching README/guide sentence in the same PR. A monthly workflow (`freshness.yml`) opens one tracking issue when they drift; close it by bumping the pin.
 - **Mark code honestly.** Blocks that compile as written are labelled runnable or full program; everything else is a snippet. If you change an API call, say which crate version you checked.
 - **Keep vulnerable examples obviously vulnerable**, with the fix next to them.
 - **Be kind.** Assume good faith in reviews and issues.
