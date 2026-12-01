@@ -36,12 +36,18 @@ source = "Matches the Agave v4.4.2 release; `solana --version` on a matching ins
 
 [tools.litesvm]
 # LiteSVM, pinned in the opt-in real-execution track. The guides' main path does
-# not use it; exercises/sbf/Cargo.toml explains why 0.16.0, not the latest.
-track_version = "0.16.0"
+# not use it. exercises/sbf has its own Rust pin (1.97.1), because LiteSVM
+# 0.18.3 declares that as its rust-version.
+track_version = "0.18.3"
 latest_version = "0.18.3"
-source = "https://crates.io/api/v1/crates/litesvm (max_stable_version 0.18.3; 0.16.0 is the newest that builds on rustc 1.95.0)"
+source = "https://crates.io/api/v1/crates/litesvm (max_stable_version 0.18.3; rust-version 1.97.1)"
 
 [tools.rust]
-# The pinned toolchain, from rust-toolchain.toml. Not auto-bumped here.
+# The repo-wide toolchain, from rust-toolchain.toml. Not auto-bumped here.
 version = "1.95.0"
 source = "rust-toolchain.toml"
+
+[tools.sbf_rust]
+# The opt-in SBF workspace's toolchain, from exercises/sbf/rust-toolchain.toml.
+version = "1.97.1"
+source = "exercises/sbf/rust-toolchain.toml; rust-version of litesvm 0.18.3"

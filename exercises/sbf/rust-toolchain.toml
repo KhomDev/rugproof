@@ -1,7 +1,7 @@
-# This opt-in track is pinned exactly like the rest of the repo.
-# LiteSVM 0.16.0 is the newest release whose Agave dependencies compile on
-# 1.95.0; newer ones require rustc 1.97.1+. See ../README.md "Why these
-# versions".
+# This opt-in workspace has its own pin, independent of the repo-wide 1.95.0.
+# LiteSVM 0.18.3 (the latest release) declares rust-version = 1.97.1, so this
+# track pins that toolchain. The main path (guides 00-04, exercises/0*) stays
+# on 1.95.0.
 [toolchain]
-channel = "1.95.0"
+channel = "1.97.1"
 components = ["rustfmt", "clippy"]

@@ -15,7 +15,7 @@ Every Rugproof guide has a graded **Exercises** section in the guide itself, wit
 
 A **blind audit** row above (the `blind-audit/` workspace) is the same capstone format with the answer key withheld and salted: see [its README](./blind-audit/README.md).
 
-**Optional real-execution track.** [`sbf/`](./sbf/README.md) runs real Solana transactions through the embedded Agave SVM (LiteSVM) — genuine transfers, fees, rent and signature checks — without a validator. It is **opt-in**: it pulls in the Solana crates and builds a much larger tree, so the main path above still needs only Rust. It is also honest about what it cannot do here: testing a *custom* program in LiteSVM needs SBF `.so` bytes from `cargo build-sbf`, and that toolchain is broken on this repo's pinned Rust on Windows (details, versions and errors in [its README](./sbf/README.md)).
+**Optional real-execution track.** [`sbf/`](./sbf/README.md) runs real Solana transactions through the embedded Agave SVM (LiteSVM) — genuine transfers, fees, rent and signature checks — without a validator. It also builds four **native SBF programs** (a counter and a lamport vault, each in a flawed and a fixed build) with `cargo build-sbf` and runs their honest and exploit tests in LiteSVM. It is **opt-in**: it pulls in the Solana crates and builds a much larger tree, so the main path above still needs only Rust. This workspace has its own Rust pin (**1.97.1**, the MSRV of LiteSVM 0.18.3); the SBF `.so` builds run on Linux CI, and the README gives the exact Windows override for the host tests.
 
 ## Start here: how to do an exercise
 

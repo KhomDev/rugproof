@@ -112,7 +112,7 @@ Guides 01–03 tag claims so you know how much to trust them:
 - **[Likely]**: strong evidence, but may drift between versions
 - **[Guessing]**: the author's inference; verify before relying on it
 
-Solana moves fast. These guides track **Anchor 1.x** (with notes on 0.29–0.32), **Agave**, and the **p-token** Token program; the exact pins are in [`versions.toml`](./versions.toml) (single source of truth: Anchor 1.2.2, Agave 4.4.2, pinned Rust 1.95.0), which a monthly workflow checks against the latest releases and opens one tracking issue when they drift. Always check the version your target actually uses (`Cargo.lock`, feature gates) before writing a finding.
+Solana moves fast. These guides track **Anchor 1.x** (with notes on 0.29–0.32), **Agave**, and the **p-token** Token program; the exact pins are in [`versions.toml`](./versions.toml) (single source of truth: Anchor 1.2.2, Agave 4.4.2, pinned Rust 1.95.0; the opt-in SBF track pins Rust 1.97.1), which a monthly workflow checks against the latest releases and opens one tracking issue when they drift. Always check the version your target actually uses (`Cargo.lock`, feature gates) before writing a finding.
 
 ## Contributing
 

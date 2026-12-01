@@ -27,7 +27,7 @@ jobs:
         working-directory: exercises/sbf
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: dtolnay/rust-toolchain@1.97.1
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
@@ -35,8 +35,13 @@ jobs:
           workspaces: exercises/sbf
       - name: Format
         run: cargo fmt --all -- --check
+      - name: Format the SBF program crates
+        run: |
+          for p in counter-flawed counter-fixed vault-flawed vault-fixed; do
+            cargo fmt --manifest-path "programs/$p/Cargo.toml" -- --check
+          done
       - name: Clippy
-        run: cargo clippy -p builtin-basics --all-targets -- -D warnings
+        run: cargo clippy -p builtin-basics -p sbf-tests --all-targets -- -D warnings
       - name: Real execution tests (transfers, fees, rent, sigverify)
         run: cargo test -p builtin-basics
       - uses: taiki-e/install-action@v2
@@ -44,3 +49,31 @@ jobs:
           tool: cargo-audit
       - name: Dependency advisories (cargo audit; documented ignores in .cargo/audit.toml)
         run: cargo audit
+
+  sbf-programs:
+    name: Native SBF programs in LiteSVM (Linux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/sbf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/sbf
+      - name: Install the Solana CLI (cargo build-sbf)
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Show the SBF toolchain
+        run: cargo build-sbf --version
+      - name: Build the four SBF programs
+        run: |
+          for p in counter-flawed counter-fixed vault-flawed vault-fixed; do
+            cargo build-sbf --manifest-path "programs/$p/Cargo.toml" --sbf-out-dir programs/deploy
+          done
+      - name: Real SBF programs in LiteSVM (honest + exploit)
+        run: cargo test -p sbf-tests

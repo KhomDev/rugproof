@@ -1,69 +1,65 @@
 # Optional real-execution track (LiteSVM)
 
-> **Opt-in.** The main path (guides 00–04 and `exercises/0*`) needs only Rust and a network connection once. This track runs **real Solana transactions** through the embedded Agave SVM without a validator, but it pulls in the Solana crates and so builds a much larger dependency tree. If you are here to learn the account model and do the exercises, you do not need this folder. The top-level promise — "you only need Rust" — stays true for the main path.
+> **Opt-in.** The main path (guides 00–04 and `exercises/0*`) needs only Rust and a network connection once. This track runs **real Solana transactions** and **real native SBF programs** through the embedded Agave SVM without a validator, but it pulls in the Solana crates and so builds a much larger dependency tree. If you are here to learn the account model and do the exercises, you do not need this folder. The top-level promise — "you only need Rust" — stays true for the main path.
 
-This folder is the home for running real `solana_*` code and, where the toolchain allows, real **SBF** programs. It is not a model: the transactions below are signed by real keypairs, executed by the real runtime (LiteSVM embeds Agave's SVM crates), and rejected by the real rules (signature verification, rent, fees).
+This folder is not a model. The transactions are signed by real keypairs, executed by the real runtime (LiteSVM embeds Agave's SVM crates), and rejected by the real rules (signature verification, rent, fees, program ownership). The custom programs are compiled by the Solana SBF toolchain and loaded as ELF bytes.
+
+## The two suites
 
 ```bash
 cd exercises/sbf
-cargo test -p builtin-basics   # real transfers, fees, rent and sigverify
+cargo test -p builtin-basics     # real System transfers, fees, rent, sigverify
+cargo test -p sbf-tests          # real SBF programs in LiteSVM (needs the .so files)
 ```
 
-## What runs here today
+- **`builtin-basics`** proves the runtime path end to end with the System program, which LiteSVM ships compiled in: a transfer moves lamports, the payer is charged the real fee (`meta.fee`), a new account below rent-exemption is rejected, a corrupted signature is rejected before execution, and N transfers conserve lamports. **6 tests.**
+- **`sbf-tests`** deploys four **native SBF programs** built from `programs/`: a counter and a lamport vault, each in a flawed and a fixed version. Every program has honest tests that must pass on both builds, and an exploit test that must succeed on the flawed build and be rejected by the fixed one. **8 tests.**
 
-`builtin-basics` proves the runtime path end to end with the **System program**, which LiteSVM ships compiled in:
-
-- a System transfer moves lamports between keypairs;
-- the payer is charged the runtime's real fee (the test asserts against `meta.fee`, not a guess);
-- a transfer that would leave a new account below rent-exemption is rejected (`InsufficientFundsForRent`);
-- a transaction with a corrupted signature is rejected before execution;
-- N transfers conserve lamports: everything the payer loses is either moved or fees.
-
-`cargo test` output: **6 tests, all against real Agave execution.**
-
-## What is verified to build, and what is not (read this)
-
-The repo pins **Rust 1.95.0** in [`rust-toolchain.toml`](../../rust-toolchain.toml). Every Solana/LiteSVM version below was checked against **crates.io and the GitHub releases API on 2026-12-01**, and the ones that do not build on 1.95.0 are listed with the exact error so you can see the constraint rather than trust a claim. The repo-wide pins (Anchor, Agave, Rust) live in [`versions.toml`](../../versions.toml), which a monthly workflow checks; the LiteSVM pin is tracked there too.
-
-| Component | Version chosen | Why this one | Verified |
+| Program | Flaw | Honest use | Exploit |
 | --- | --- | --- | --- |
-| **LiteSVM** | `0.16.0` | Newest release whose Agave deps compile on rustc **1.95.0**. `0.17.0`/`0.18.x` require rustc **1.97.1** (`solana-*` 4.3/4.4 MSRV); `0.15.2` has a hard compile error against its pinned Agave (E0026/E0027). | builds + runs ✔ |
-| `solana-message` / `solana-transaction` | `4.2` / `4.1` | The exact majors LiteSVM `0.16.0` depends on. Using `solana-sdk` instead pulls a second `solana-transaction` major and breaks `send_transaction`. | ✔ |
-| `solana-system-interface` | `3` | System-program instructions (`transfer`). | ✔ |
-| Latest released (for reference) | LiteSVM `0.18.3` (crates.io), Agave `v4.4.2` (GitHub, 2026-11-27), Anchor `v1.2.2` (GitHub, 2026-10-28) | The *current* releases, which need rustc ≥1.97.1 and so cannot build under this repo's pin. | not buildable on 1.95.0 |
+| `counter_flawed` / `counter_fixed` | The stored authority is compared by key but never required to sign | The authority signs and increments | An attacker names the authority without a signature and moves the counter; the fixed build returns `MissingRequiredSignature` |
+| `vault_flawed` / `vault_fixed` | Same missing signer check on a program-owned lamport vault | The authority signs and withdraws | An attacker names the authority unsigned and drains the vault to an address they control; the fixed build rejects it |
 
-### SBF custom programs are out of scope on a Windows dev box, and here is exactly why
+Each program uses a 0-byte rent-exempt minimum of **890,880 lamports** where it creates or checks an account.
 
-The exercises would be stronger with two capstones (the 01 treasury and the 03 share vault) rebuilt as real programs with a flawed and a fixed version, each with `honest_*` and `exploit_*` tests in LiteSVM. Testing a **custom** program (one whose `process_instruction` you wrote) in LiteSVM requires **SBF ELF bytes**: LiteSVM's `add_program` loads a compiled `.so`, it cannot run a host-native Rust function. Producing those bytes needs `cargo build-sbf`. On this machine that fails for two independent, verified reasons:
+## Building the SBF programs
 
-1. `cargo build-sbf` bundles **platform-tools v1.43**, whose `cargo` is **1.79.0**. That cargo cannot parse edition-2024 crates, so the build dies with `feature edition2024 is required ... this version of Cargo (1.79.0)`. Current platform-tools is **v1.58** (GitHub releases, 2026-10-11), a 555 MB Windows download.
-2. SBF cross-compilation on Windows is not a supported path in the same way as Linux/macOS; the toolchain expects a host `rustc` matching the platform-tools release, and downloading/extracting the 555 MB toolchain repeatedly timed out here.
-
-`solana-program-test`, the alternative "run my program in-process" harness, is not a fallback either: it pulls Agave `4.4.2` transitively, which requires rustc **1.98.1**.
-
-**So, per the task's own instruction, no SBF job is faked and none is added to CI.** The `builtin-basics` job below exercises real execution with the builtins LiteSVM ships; a real-program track needs the SBF toolchain, which is described above rather than pretended.
-
-### If you have a working SBF toolchain (Linux/macOS, or a Windows box with platform-tools v1.58 and a matching rustc)
+The `.so` files are build artifacts and are not committed. Build all four, then run the tests:
 
 ```bash
-# once, in a shell where `cargo build-sbf --version` prints a platform-tools v1.5x
-cargo build-sbf                      # produces target/deploy/<program>.so
+cd exercises/sbf
+for p in counter-flawed counter-fixed vault-flawed vault-fixed; do
+  cargo build-sbf --manifest-path "programs/$p/Cargo.toml" --sbf-out-dir programs/deploy
+done
+cargo test -p sbf-tests
 ```
 
-Then a LiteSVM test would do:
+`cargo build-sbf` comes with the Solana/Agave CLI. On Linux CI the workflow installs the CLI and runs exactly the loop above. The program crates are separate workspaces (each has its own `[workspace]`), so the host workspace does not compile them.
 
-```rust,ignore
-// ignore: needs a compiled .so from `cargo build-sbf`, which this repo cannot build on Windows CI
-let mut svm = LiteSVM::new();
-svm.add_program_from_file(program_id, "target/deploy/my_program.so").unwrap();
+## Versions and toolchain
+
+This workspace has its own [`rust-toolchain.toml`](./rust-toolchain.toml): **Rust 1.97.1**, the `rust-version` declared by **LiteSVM 0.18.3**, the latest release. The repo-wide pin (1.95.0) still applies to the main path; the two are independent.
+
+`litesvm` and the granular `solana-*` majors must move together so `Message`, `Transaction` and `Hash` resolve to one crate version. [`Cargo.toml`](./Cargo.toml) records the exact majors LiteSVM 0.18.3 declares. One transitive pin is deliberate: `solana-loader-v3-interface 8.0.1` pulls wincode 0.5 while the rest of the graph uses 0.6, so the lock selects **8.1.1**. Do not let `cargo update` downgrade it without re-running the tests.
+
+## Windows: the override this workspace needs
+
+On Windows the committed `rust-toolchain.toml` selects the host's default target (MSVC), which fails on a machine without Visual Studio's linker. Use the GNU toolchain exactly as the top-level [Windows setup](../../README.md#windows-setup) describes, but at **1.97.1** for this workspace:
+
+```powershell
+rustup toolchain install 1.97.1-x86_64-pc-windows-gnu
+rustup override set 1.97.1-x86_64-pc-windows-gnu
 ```
 
-That test is deliberately **not** committed as a passing test: it would fail everywhere the `.so` is absent, which is every CI run this repo has. A test that only passes on the author's machine is worse than no test.
+A `rustup override` for this directory **shadows** the committed `rust-toolchain.toml`; that is why it is not in the file. Check it with `rustup show active-toolchain` (it must print `1.97.1-x86_64-pc-windows-gnu (directory override ...)`). Remove it with `rustup override unset` when you want the file to take over again. If a previous session set an override to 1.95.0, remove it first: directory overrides take precedence over the file, so a stale one silently defeats the 1.97.1 pin.
+
+Building the SBF `.so` files itself is a Linux path in this repo. `cargo build-sbf`'s platform-tools include their own host toolchain; on a GNU-only Windows box the host build scripts fail to link with MSVC's `link.exe`, while on Linux the same command works. The CI job below is the verified build; the tests are written to fail loudly with the exact command if the `.so` files are absent, never to pass silently.
 
 ## CI
 
-`.github/workflows/ci.yml` has a **separate** `sbf` job that runs only when files under `exercises/sbf/**` change (or on `workflow_dispatch`), so the existing exercise matrix is not slowed down. It runs `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, and `cargo audit` for this workspace only.
+`.github/workflows/sbf.yml` is separate from `ci.yml`, so the exercise matrix is never slowed down. It runs only when `exercises/sbf/**` (or the workflow itself) changes, or by hand:
 
-## Toolchain note
+- **builtin-basics**: format, clippy, the 6 real-execution tests, and `cargo audit` on Rust 1.97.1.
+- **sbf-programs**: installs the Solana CLI on `ubuntu-latest`, builds the four programs with `cargo build-sbf`, then runs `cargo test -p sbf-tests`.
 
-This workspace has its own [`rust-toolchain.toml`](./rust-toolchain.toml) pinning 1.95.0, same as the repo. On Windows without MSVC, use the GNU toolchain exactly as the top-level [Windows setup](../../README.md#windows-setup) describes; the LiteSVM tests were verified there.
+The advisory in [`.cargo/audit.toml`](./.cargo/audit.toml) is a documented `curve25519-dalek` pin in the throwaway-keypair path; the run exits 0.
