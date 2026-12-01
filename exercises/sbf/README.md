@@ -53,13 +53,13 @@ rustup override set 1.97.1-x86_64-pc-windows-gnu
 
 A `rustup override` for this directory **shadows** the committed `rust-toolchain.toml`; that is why it is not in the file. Check it with `rustup show active-toolchain` (it must print `1.97.1-x86_64-pc-windows-gnu (directory override ...)`). Remove it with `rustup override unset` when you want the file to take over again. If a previous session set an override to 1.95.0, remove it first: directory overrides take precedence over the file, so a stale one silently defeats the 1.97.1 pin.
 
-Building the SBF `.so` files itself is a Linux path in this repo. `cargo build-sbf`'s platform-tools include their own host toolchain; on a GNU-only Windows box the host build scripts fail to link with MSVC's `link.exe`, while on Linux the same command works. The CI job below is the verified build; the tests are written to fail loudly with the exact command if the `.so` files are absent, never to pass silently.
+Building the SBF `.so` files itself is a Linux path in this repo. `cargo build-sbf`'s platform-tools include their own host toolchain; on a GNU-only Windows box the host build scripts fail to link with MSVC's `link.exe`, while on Linux the same command works. The CI job below is the verified build and test run; the tests are written to fail loudly with the exact command if the `.so` files are absent, never to pass silently.
 
 ## CI
 
 `.github/workflows/sbf.yml` is separate from `ci.yml`, so the exercise matrix is never slowed down. It runs only when `exercises/sbf/**` (or the workflow itself) changes, or by hand:
 
 - **builtin-basics**: format, clippy, the 6 real-execution tests, and `cargo audit` on Rust 1.97.1.
-- **sbf-programs**: installs the Solana CLI on `ubuntu-latest`, builds the four programs with `cargo build-sbf`, then runs `cargo test -p sbf-tests`.
+- **sbf-programs**: installs the **Agave 4.4.2** CLI on `ubuntu-latest` (the pin in [`versions.toml`](../../versions.toml)), builds the four programs with `cargo build-sbf`, then runs `cargo test -p sbf-tests`.
 
 The advisory in [`.cargo/audit.toml`](./.cargo/audit.toml) is a documented `curve25519-dalek` pin in the throwaway-keypair path; the run exits 0.
