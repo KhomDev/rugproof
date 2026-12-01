@@ -101,6 +101,28 @@ jobs:
         working-directory: .
         run: bash exercises/scripts/check_diff_audit.sh exercises/diff-audit
 
+  invariant:
+    name: Invariant capstone (reference solvable, student fails until written)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exercises/invariant
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exercises/invariant
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy (all crates)
+        run: cargo clippy -p model -p flawed -p fixed -p solution -p invariant --all-targets -- -D warnings
+      - name: Invariant capstone (reference passes both obligations, student fails until written)
+        working-directory: .
+        run: bash exercises/scripts/check_invariant.sh exercises/invariant
+
   generated:
     name: Starters and vulnerable capstones in sync
     runs-on: ubuntu-latest
