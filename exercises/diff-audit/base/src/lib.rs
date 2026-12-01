@@ -1,9 +1,8 @@
-//! A clean, correct token vault: the "before" program for diff review.
+//! A token vault: the "before" program for diff review.
 //!
-//! `deposit` and `withdraw` are fully checked: signer, mint and owner. The
-//! changes under `../changes/` are PR-style diffs to THIS file. Some are safe
-//! refactors; at least one removes a check. Read the diff, not the whole
-//! program, and decide.
+//! This is the code as shipped. The changes under `../changes/` are PR-style
+//! diffs to THIS file. Read the diff, not the whole program, and decide what
+//! each one does: a refactor, a regression, or a fix that is only half done.
 //!
 //! Model only: plain Rust types, no network, nothing deployable.
 
@@ -48,9 +47,6 @@ pub enum VaultError {
 }
 
 /// Deposit `amount` from the user's token account into the vault's.
-///
-/// Checks, in order: signer, the vault account is the vault's, the user
-/// account is the signer's, then the checked move of funds.
 pub fn deposit(
     vault: &mut Vault,
     vault_token: &mut TokenAccount,
@@ -93,14 +89,12 @@ pub fn withdraw(
     user_signed: bool,
     amount: u64,
 ) -> Result<(), VaultError> {
+    let _ = user;
     if !user_signed {
         return Err(VaultError::MissingSigner);
     }
-    if vault_token.mint != vault.mint || user_token.mint != vault.mint {
+    if vault_token.mint != vault.mint {
         return Err(VaultError::MintMismatch);
-    }
-    if user_token.owner != *user {
-        return Err(VaultError::WrongAccount);
     }
     let left = vault
         .shares

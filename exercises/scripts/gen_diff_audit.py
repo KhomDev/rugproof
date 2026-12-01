@@ -4,7 +4,17 @@
 Each change is a full replacement of `base/src/lib.rs`. This script writes the
 "after" file into a scratch git repo, diffs it against the base, and saves a
 unified patch under `exercises/diff-audit/changes/`. The patches are applied
-by `run_review.sh`, which then runs `base/tests/review.rs` on the patched code.
+by `check_diff_audit.sh`, which then runs `base/tests/review.rs` on the
+patched code.
+
+The base ships with a real weakness in `withdraw`: it does not bind the
+destination token account (neither its mint nor its owner). The patches are:
+
+  01  a behaviour-preserving refactor (the weakness is still there),
+  02  a regression that also drops the withdraw signer check,
+  03  a fix of the owner half only (the mint half is still missing).
+
+No patch carries a comment that names the answer.
 
 Run from the repo root:
     python exercises/scripts/gen_diff_audit.py
@@ -17,29 +27,15 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIFF_AUDIT = ROOT / "diff-audit"
 BASE = DIFF_AUDIT / "base" / "src" / "lib.rs"
 
-# Each patch is a small, PR-style edit to base/src/lib.rs. At least one is safe
-# (no behaviour change); the rest add or remove a check. The class of each is in
-# the task card (`exercises/diff-audit/README.md`), not in the patch.
 SAFE_REFACTOR = """
-// PR "small cleanups": extract the mint+owner checks into one helper and reuse
-// it in both handlers. No behaviour change: the same checks, same order.
-fn check_token(acc: &TokenAccount, vault: &Vault, user: &Pubkey) -> Result<(), VaultError> {
-    if acc.mint != vault.mint {
-        return Err(VaultError::MintMismatch);
-    }
-    if acc.owner != *user {
-        return Err(VaultError::WrongAccount);
-    }
-    Ok(())
-}
-
-fn check_mint_only(acc: &TokenAccount, vault: &Vault) -> Result<(), VaultError> {
+fn check_vault_mint(acc: &TokenAccount, vault: &Vault) -> Result<(), VaultError> {
     if acc.mint != vault.mint {
         return Err(VaultError::MintMismatch);
     }
     Ok(())
 }
 
+/// Deposit `amount` from the user's token account into the vault's.
 pub fn deposit(
     vault: &mut Vault,
     vault_token: &mut TokenAccount,
@@ -51,8 +47,13 @@ pub fn deposit(
     if !user_signed {
         return Err(VaultError::MissingSigner);
     }
-    check_mint_only(vault_token, vault)?;
-    check_token(user_token, vault, user)?;
+    check_vault_mint(vault_token, vault)?;
+    if user_token.mint != vault.mint {
+        return Err(VaultError::MintMismatch);
+    }
+    if user_token.owner != *user {
+        return Err(VaultError::WrongAccount);
+    }
     let left = user_token
         .amount
         .checked_sub(amount)
@@ -62,10 +63,14 @@ pub fn deposit(
         .checked_add(amount)
         .ok_or(VaultError::Overflow)?;
     user_token.amount = left;
-    vault.shares = vault.shares.checked_add(amount).ok_or(VaultError::Overflow)?;
+    vault.shares = vault
+        .shares
+        .checked_add(amount)
+        .ok_or(VaultError::Overflow)?;
     Ok(())
 }
 
+/// Withdraw `amount` shares from the vault to the user's token account.
 pub fn withdraw(
     vault: &mut Vault,
     vault_token: &mut TokenAccount,
@@ -74,11 +79,11 @@ pub fn withdraw(
     user_signed: bool,
     amount: u64,
 ) -> Result<(), VaultError> {
+    let _ = user;
     if !user_signed {
         return Err(VaultError::MissingSigner);
     }
-    check_mint_only(vault_token, vault)?;
-    check_token(user_token, vault, user)?;
+    check_vault_mint(vault_token, vault)?;
     let left = vault
         .shares
         .checked_sub(amount)
@@ -97,9 +102,7 @@ pub fn withdraw(
 """
 
 DROPS_SIGNER = """
-// PR "withdraw cleanup": the signer check "looked duplicated", so the author
-// removed it from `withdraw` only. Deposit still requires it, so the tests for
-// deposit stay green and only a withdrawal exploit fails.
+/// Deposit `amount` from the user's token account into the vault's.
 pub fn deposit(
     vault: &mut Vault,
     vault_token: &mut TokenAccount,
@@ -126,10 +129,14 @@ pub fn deposit(
         .checked_add(amount)
         .ok_or(VaultError::Overflow)?;
     user_token.amount = left;
-    vault.shares = vault.shares.checked_add(amount).ok_or(VaultError::Overflow)?;
+    vault.shares = vault
+        .shares
+        .checked_add(amount)
+        .ok_or(VaultError::Overflow)?;
     Ok(())
 }
 
+/// Withdraw `amount` shares from the vault to the user's token account.
 pub fn withdraw(
     vault: &mut Vault,
     vault_token: &mut TokenAccount,
@@ -138,12 +145,10 @@ pub fn withdraw(
     user_signed: bool,
     amount: u64,
 ) -> Result<(), VaultError> {
-    let _ = user_signed; // "unused now that the guard moved", says the PR
-    if vault_token.mint != vault.mint || user_token.mint != vault.mint {
+    let _ = user;
+    let _ = user_signed;
+    if vault_token.mint != vault.mint {
         return Err(VaultError::MintMismatch);
-    }
-    if user_token.owner != *user {
-        return Err(VaultError::WrongAccount);
     }
     let left = vault
         .shares
@@ -162,13 +167,8 @@ pub fn withdraw(
 }
 """
 
-# A "fix" to the foreign-token bug that checks the OWNER of the destination
-# account but forgets the MINT. A same-owner, different-mint account is still
-# paid; the exploit test for the wrong mint fails.
 PARTIAL_FIX = """
-// PR "fix foreign-token withdraw": ties the destination account to the signer.
-// (It checks the owner of user_token, but not that user_token is for
-// vault.mint.)
+/// Deposit `amount` from the user's token account into the vault's.
 pub fn deposit(
     vault: &mut Vault,
     vault_token: &mut TokenAccount,
@@ -195,10 +195,14 @@ pub fn deposit(
         .checked_add(amount)
         .ok_or(VaultError::Overflow)?;
     user_token.amount = left;
-    vault.shares = vault.shares.checked_add(amount).ok_or(VaultError::Overflow)?;
+    vault.shares = vault
+        .shares
+        .checked_add(amount)
+        .ok_or(VaultError::Overflow)?;
     Ok(())
 }
 
+/// Withdraw `amount` shares from the vault to the user's token account.
 pub fn withdraw(
     vault: &mut Vault,
     vault_token: &mut TokenAccount,
@@ -207,13 +211,13 @@ pub fn withdraw(
     user_signed: bool,
     amount: u64,
 ) -> Result<(), VaultError> {
+    let _ = user;
     if !user_signed {
         return Err(VaultError::MissingSigner);
     }
     if vault_token.mint != vault.mint {
         return Err(VaultError::MintMismatch);
     }
-    // Check the destination is the signer's account, but forget its mint.
     if user_token.owner != *user {
         return Err(VaultError::WrongAccount);
     }
@@ -275,7 +279,7 @@ def make_patch(name, new_text):
             raise SystemExit(f"{name}: empty diff")
         # Rewrite the temp-dir paths to repo-relative a/src/lib.rs / b/src/lib.rs.
         # Emit a BARE unified diff: no `diff --git`, no `index`, and `---`/`+++`
-        # lines with a dummy timestamp so git does not try the "already applied"
+        # lines with no timestamp so git does not try the "already applied"
         # shortcut against a blob hash. `git apply` then works purely on hunks.
         lines = []
         for line in diff.splitlines(keepends=True):

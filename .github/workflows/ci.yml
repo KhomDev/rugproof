@@ -95,9 +95,9 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
-      - name: Base crate passes
-        run: cargo test
-      - name: Each patch applies; safe stays green, buggy ones fail
+      - name: Base crate compiles (its shipped weakness is checked below)
+        run: cargo test --no-run
+      - name: Base and each patch have the expected pass/fail set
         working-directory: .
         run: bash exercises/scripts/check_diff_audit.sh exercises/diff-audit
 
