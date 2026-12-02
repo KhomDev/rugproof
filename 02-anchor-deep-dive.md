@@ -594,7 +594,7 @@ pub fn place_order(ctx: Context<PlaceOrder>, price: u64, size: u64) -> Result<()
 }
 ```
 
-Rules: fields must be plain data (no `String`/`Vec`), the layout is `repr(C)` with alignment padding (Foundations A.9), and the account is usually created client-side then initialized with `zero` because it exceeds the 10 KiB CPI-creation limit. `has_one` works on `AccountLoader` because it loads the data to compare. \[Likely\]
+Rules: fields must be plain data (no `String`/`Vec`), the layout is `repr(C)` with alignment padding ([Foundations A.5](./01-solana-foundations.md#what-reprc-does)), and the account is usually created client-side then initialized with `zero` because it exceeds the 10 KiB CPI-creation limit. `has_one` works on `AccountLoader` because it loads the data to compare. \[Likely\]
 
 ### 6.5 Growing and shrinking: `realloc`
 

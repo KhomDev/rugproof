@@ -269,7 +269,7 @@ You're ready for Part B when you can answer, without looking:
 3. You call `try_from_slice`, change a field, and return `Ok(())`. What's in the account afterwards?
 4. Why would `try_from_slice` fail on a 48-byte Anchor account holding a 40-byte struct?
 5. A struct `#[repr(C)] struct S { a: u8, b: u64, c: u8 }`: at which offsets do `a`, `b`, and `c` sit, and what is `size_of::<S>()`? Work it out from the three rules before you check.
-5. Two account types both start with a 32-byte pubkey. What stops one being passed as the other in Anchor? In Part C?
+6. Two account types both start with a 32-byte pubkey. What stops one being passed as the other in Anchor? In Part C?
 
 <details>
 <summary>Answers</summary>
@@ -278,7 +278,8 @@ You're ready for Part B when you can answer, without looking:
 2. It panics (`already mutably borrowed`). Use `try_borrow_mut` and return an error.
 3. The old value: you only changed the copy.
 4. The 8-byte discriminator comes first, so the bytes don't line up; strip it first, as Anchor does.
-5. Anchor: the discriminator check in `Account<T>`. Part C: the owner check plus `VAULT_DISC` in `load_vault`.
+5. `a` at 0, `b` at 8, `c` at 16; `size_of::<S>()` is 24. `b` needs an offset that is a multiple of 8, so 7 bytes of padding follow `a`. `c` goes right after `b`, at 16. That ends at 17, which is rounded up to 24, a multiple of the largest alignment (8). Declaring `b` first (or `a` and `c` together) would make it 16.
+6. Anchor: the discriminator check in `Account<T>`. Part C: the owner check plus `VAULT_DISC` in `load_vault`.
 
 </details>
 
@@ -1210,6 +1211,7 @@ token_interface::transfer_checked(
 
 ### E.5 What to notice
 
+- **`token::authority = user` on `user_ata`.** This compares the token account's internal `owner` field (bytes 32–63, see E.1) with `user.key()`. You might think it's redundant, because the Token program already checks that the transfer's `authority` signed. But the Token program accepts **two** kinds of authority for a transfer: the account's owner, or its **delegate**. An owner can call `Approve` to let another key (the delegate) move up to `delegated_amount` of their tokens. That's how DEX routers and subscriptions spend from your account. So without this constraint, `user` could pass a token account that belongs to someone else, as long as they are its delegate. The Token program allows the transfer, and this vault credits `user` for tokens that came out of another person's account. The constraint makes "the user signed" also mean "these are the user's own tokens". (`token::mint = mint` is the separate line that pins the mint.) \[Certain\]
 - **`reload()` after the CPI.** `vault_ata` was deserialized before the transfer. Without `reload()`, `amount` is the old balance.
 - **`received` vs `amount`.** With a Token-2022 transfer-fee mint the vault receives less than `amount`. Measuring the balance difference is the robust pattern.
 - **`transfer_checked`, not `transfer`.** It passes the mint and decimals, and is required for Token-2022 extensions like transfer hooks.
@@ -1508,9 +1510,9 @@ pub struct Claim<'info> {
 
 **Part C.4.** (1) Check 6 ties the vault to the signer and check 5 re-derives the PDA from the same signer, so with 1, 2 and 6 the vault's identity is already fixed; keep 5 anyway as defence in depth (it also catches a mis-stored bump). (2) `create_account` fails because the address already holds lamports: the victim can never initialize (DoS). (3) The debit and credit cancel out; lamports are unchanged, but in more complex programs aliasing breaks accounting. (4) Not a bug: the System Program's `transfer` checks `from` signed; the user's signer privilege flows into the CPI. (5) Check authority signs; move all lamports to the authority; zero data and assign to System Program (also: refuse recipient == vault).
 
-**Part D.5.** (1) Signer: change `Signer` to `UncheckedAccount`. Data matching: remove `has_one = authority`, but then `seeds` still binds it, so you must remove both. PDA sharing: change seeds to `[b"vault"]`. (2) `Initialize` creates an account via CPI to System; `Withdraw` moves lamports directly from a program-owned account. (3) Lamport changes would fail (account not writable), so the tx errors.
+**Part D.5.** (1) Signer: change `Signer` to `UncheckedAccount`. Data matching: remove `has_one = authority`, but then `seeds` still binds it, so you must remove both. PDA sharing: change seeds to `[b"vault"]`. (2) `Initialize` creates an account via CPI to System; `Withdraw` moves lamports directly from a program-owned account. (3) Anchor would stop checking that `vault` is writable and would skip writing it back in `exit()`. Removing `mut` doesn't make the account read-only, though: the client's `AccountMeta` decides that (B.10 question 1). The client generated from the IDL would then pass `vault` read-only, and `sub_lamports` would fail in the runtime with `ReadonlyLamportChange`. A hand-built client that still marks it writable would withdraw successfully, because lamports are moved directly and no `Vault` field changes. \[Likely\]
 
-**Part E.6.** (1) X = Token program (`Tokenkeg…`), Y = the user's wallet. (2) Without it, the user could pass someone else's token account where they are a *delegate*; the Token program would allow it, but the program's accounting would credit the wrong person. Also it pins the mint. (3) `received` is computed from a stale balance (0 change), so the user is credited nothing, or with `amount` the fee loss is hidden.
+**Part E.6.** (1) X = Token program (`Tokenkeg…`), Y = the user's wallet. (2) Without it, the user could pass someone else's token account where they are a *delegate*; the Token program would allow it, but the program's accounting would credit the wrong person. (`token::mint = mint` is the line that pins the mint.) (3) `received` is computed from a stale balance (0 change), so the user is credited nothing, or with `amount` the fee loss is hidden.
 
 **Part F.5.** (1) Check 5 derives the PDA from the attacker's key, which isn't the victim's vault address, so it fails. (2) `IllegalOwner` from check (1). (3) That a single account passed in two roles produces a balance or state change that couldn't happen with two distinct accounts.
 
