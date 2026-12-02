@@ -348,6 +348,86 @@ The whole program interface is those three arguments. **Accounts come by positio
 
 ### B.3 Instructions and transactions (client side)
 
+Before the example, here is what the types are made of. The field names below match `solana-instruction` 4.0.0, `solana-message` 5.1.0 and `solana-transaction` 5.1.0, and the header rules match the doc comments in `solana-message`. Newer crates write `Address` where these examples write `Pubkey`. \[Likely\] for the `Address` naming; the rest is checked against those crate versions.
+
+**1. Instruction: what you build**
+
+```rust
+pub struct Instruction {
+    pub program_id: Pubkey,          // which program to call
+    pub accounts: Vec<AccountMeta>,  // which accounts it may touch, in order
+    pub data: Vec<u8>,               // the arguments, as raw bytes
+}
+
+pub struct AccountMeta {
+    pub pubkey: Pubkey,              // the account's address
+    pub is_signer: bool,             // must this account have signed?
+    pub is_writable: bool,           // may this instruction change it?
+}
+```
+
+That's all of it: who to call, which accounts, which bytes. There are helpers so you don't write the booleans by hand:
+
+```rust
+AccountMeta::new(pk, true)            // writable, signer
+AccountMeta::new(pk, false)           // writable, not signer
+AccountMeta::new_readonly(pk, true)   // read-only, signer
+AccountMeta::new_readonly(pk, false)  // read-only, not signer
+```
+
+Note that `new` means **writable**, and `new_readonly` means read-only. The second argument is only the signer flag.
+
+**2. Transaction: what gets sent to the network**
+
+```rust
+pub struct Transaction {
+    pub signatures: Vec<Signature>,  // 64 bytes each
+    pub message: Message,            // the thing that is signed
+}
+
+pub struct Message {
+    pub header: MessageHeader,
+    pub account_keys: Vec<Pubkey>,             // EVERY account used, once each
+    pub recent_blockhash: Hash,                // proves the tx is recent
+    pub instructions: Vec<CompiledInstruction>,
+}
+
+pub struct MessageHeader {
+    pub num_required_signatures: u8,           // first N keys must sign
+    pub num_readonly_signed_accounts: u8,      // last M of those N are read-only
+    pub num_readonly_unsigned_accounts: u8,    // last K of all keys are read-only
+}
+
+pub struct CompiledInstruction {
+    pub program_id_index: u8,   // index into account_keys
+    pub accounts: Vec<u8>,      // indexes into account_keys
+    pub data: Vec<u8>,
+}
+```
+
+The key difference from `Instruction`: an instruction names each account in full (`Pubkey` plus flags), but the transaction lists every account **once** in `account_keys`, and each instruction refers to them by **index**. Two instructions that use the same account don't store its 32 bytes twice.
+
+**How the list is ordered.** The header is what makes the indexes meaningful:
+
+- The first `num_required_signatures` keys are the signers. Their signatures sit in `signatures`, in the same order.
+- Within the signed keys, the **last** `num_readonly_signed_accounts` are read-only. The rest are writable.
+- Within the unsigned keys, the **last** `num_readonly_unsigned_accounts` are read-only.
+
+So a key's role comes from its position alone. Program IDs are read-only and unsigned, which is why they sit at the end of the list and why `program_id_index` exists.
+
+**Worked example.** Take the instruction in the code below, with `user` (writable signer), `state_pda` (writable), `system_program` (read-only), and `my_program` as the program ID. A compiled transaction would look like this:
+
+| Index | Key | Role | Header field |
+| --- | --- | --- | --- |
+| 0 | `user` | writable signer | counted in `num_required_signatures` = 1 |
+| 1 | `state_pda` | writable, not signer | writable unsigned |
+| 2 | `system_program` | read-only, not signer | among the last `num_readonly_unsigned_accounts` = 2 |
+| 3 | `my_program` | read-only, not signer | among the last 2 read-only unsigned keys |
+
+The instruction then becomes `program_id_index = 3` and `accounts = [0, 1, 2]`, and its `data` bytes are copied unchanged. The order of indexes 2 and 3 is not guaranteed by these structs; both are read-only and unsigned, so either order encodes the same roles.
+
+**What the program receives.** The runtime does not hand the program `account_keys` or the header. It hands over only the accounts of the one instruction, in the order of `accounts` (`accounts[0]`, `accounts[1]`, …), plus `data`. That is the list in B.2.
+
 ```rust
 use solana_sdk::{instruction::{AccountMeta, Instruction}, transaction::Transaction};
 
