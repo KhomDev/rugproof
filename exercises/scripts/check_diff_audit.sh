@@ -80,7 +80,7 @@ check() {
   "$suite"
 }
 
-check 01-safe-refactor.patch safe_refactor_suite || fail=1
-check 02-drops-withdraw-signer.patch drops_signer_suite || fail=1
-check 03-partial-fix-owner-not-mint.patch partial_fix_suite || fail=1
+check 01-mint-check-helper.patch safe_refactor_suite || fail=1
+check 02-withdraw-cleanup.patch drops_signer_suite || fail=1
+check 03-bind-destination-account.patch partial_fix_suite || fail=1
 exit $fail
