@@ -537,6 +537,20 @@ if !state.is_writable {
 }
 ```
 
+**Two different "owners".** The word *owner* means two unrelated things on Solana, and code uses both. \[Certain\]
+
+| | `account.owner` (on `AccountInfo`) | `owner` field inside an SPL token account |
+| --- | --- | --- |
+| What it is | Part of every account's metadata, next to `lamports` and `data` | Bytes 32–63 of the token account's **data** (see E.1) |
+| What it names | A **program**: the only one allowed to change the account's data or take its lamports | A **wallet or PDA**: the one allowed to move these tokens |
+| Who enforces it | The runtime, for every account | The Token program, in its own code; the runtime does not know this field exists |
+| How it changes | Only the current owner program can reassign it, and only while the data is zeroed | The current token owner calls the Token program's `SetAuthority` |
+| For a user's USDC ATA | The Token program (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`) | The user's wallet |
+
+A plain wallet has `account.owner` = the System Program and no data, so it has no second owner at all.
+
+Why it matters in an audit: the token `owner` field is just bytes, and anyone can write bytes that look like a token account into an account their own program owns. Checking `ta.owner == user` proves nothing until you have also checked `account.owner == spl_token::ID`. E.2 shows both checks side by side.
+
 ### B.5 PDAs and bumps
 
 ```rust
@@ -649,6 +663,14 @@ invoke_signed(
 ```
 
 After this call: the vault exists, holds `lamports`, has `space` zero bytes, and is owned by `program_id`. Only now can your program write its data.
+
+**Why `invoke_signed` and not `invoke`.** The System Program's `create_account` requires **two** signers: the payer (`from`, whose lamports fund the account) and the new account itself (`to`). The second signature is there so that nobody can create an account at an address they don't control and assign it to a program of their choosing. \[Certain\]
+
+- The payer is a wallet. Its signature is already on the transaction, and a CPI passes it on: if an account was a signer in your instruction, it stays a signer in the call you make. `invoke` is enough for that.
+- The vault is a PDA. It has no private key, so no signature for it can be on the transaction, and `invoke` has nothing to pass on. The call would fail with `MissingRequiredSignature`.
+- `invoke_signed` adds the missing signature. For each seed list you give it, the runtime runs `create_program_address(seeds, <your program's ID>)`. Any account in the call whose address matches the result is marked `is_signer = true` for this CPI only. \[Certain\]
+
+Two things follow. The runtime uses the ID of the program that is calling, not one you choose, so a program can sign only for its **own** PDAs. And wrong seeds or a wrong bump give a different address, which matches nothing, so the call fails as if no signature was given. A wallet-keypair account would not need this: the client signs for it, as in B.7's `invoke` transfer.
 
 ### B.7 CPI
 
