@@ -143,19 +143,90 @@ c.serialize(&mut &mut account.data.borrow_mut()[..])?;
 
 `try_from_slice` fails if bytes are **left over**. If the account is 50 bytes but `Counter` is 40, it errors. Size the account exactly, or use `deserialize`, which ignores extra bytes (Anchor does this). About `&mut &mut`: `serialize` writes into a `&mut [u8]` and needs a mutable reference to that slice so it can move forward. Copy the pattern.
 
-**Zero-copy.** Copying is fine for small accounts. For big ones (an order book of 50 KB), copying costs compute units and doesn't fit the program's 4 KB stack frames. Zero-copy treats the bytes **as the struct, right where they are**. The CPU wants numbers at aligned addresses (a `u64` at a multiple of 8), so Rust inserts invisible **padding**, and `#[repr(C)]` makes that layout predictable:
+**Zero-copy.** Borsh deserialization builds a **new struct** on the program's stack. That's fine for a 40-byte `Counter`. For a 50 KB order book it fails twice: copying 50 KB costs compute units, and the program's stack frames are only 4 KB, so the copy may not fit at all. Zero-copy skips the copy. You tell Rust "these bytes already *are* a `Book`, use them in place." No serialization runs; the struct is a view over the account's memory.
+
+That view only works if the struct's memory layout matches the layout you intend to store. Two things decide that: **alignment** and **field order**.
+
+#### Alignment and padding
+
+Every type has an **alignment**: the address it must sit at. `u8` is 1, `u16` is 2, `u32` is 4, `u64` is 8. A `[u8; 32]` (the shape of a `Pubkey`) is 1. A `&u64` must point to an address that is a multiple of 8. If it doesn't, the reference is **undefined behaviour** in Rust, not just slow, so the compiler works to keep fields aligned.
+
+Take `struct { a: u8, b: u64 }`. If `b` sat directly after `a`, it would start at byte 1, which is not a multiple of 8. So the compiler leaves 7 unused bytes between them. Those unused bytes are **padding**. They exist in memory, and Borsh never writes them.
+
+#### What `#[repr(C)]` does
+
+By default, Rust (`repr(Rust)`) may choose any field order and any padding, and that choice is not a promise: it is not specified, and it can change between compiler versions. `#[repr(C)]` switches to the C layout rules:
+
+1. Fields are placed in **declaration order**.
+2. Each field starts at the next offset that is a multiple of its alignment.
+3. The total size is rounded up to a multiple of the largest alignment in the struct.
 
 ```rust
 #[repr(C)]
 struct Example { a: u8, b: u64 }
 ```
 
+| Field | Offset | Size |
+| --- | --- | --- |
+| `a` | 0 | 1 |
+| padding | 1 | 7 |
+| `b` | 8 | 8 |
+| **total** | | **16** |
+
+I compiled the struct without `#[repr(C)]` on rustc 1.95, and `b` landed at offset 0 with `a` at offset 8. The total was still 16 bytes, but the order was the compiler's choice. With `#[repr(C)]`, the order is fixed by the three rules above.
+
+#### Borsh and `repr(C)` are two different formats
+
+Borsh ignores the struct's memory layout entirely. It writes each field in declaration order, with no padding, and integers in little-endian. So one struct has two byte encodings:
+
 | Format | Layout | Size |
 | --- | --- | --- |
 | Borsh | `a` (1) + `b` (8) | 9 bytes |
 | `repr(C)` in memory | `a` (1) + **padding (7)** + `b` (8) | 16 bytes |
 
-Same struct, two layouts, so **never mix the formats**. Libraries like `bytemuck` refuse structs with hidden padding; you add explicit fields (`_pad: [u8; 7]`) so every byte is accounted for. Without `#[repr(C)]`, Rust may reorder fields. You'll see zero-copy as `#[account(zero_copy)]` + `AccountLoader` in Anchor ([02 §6.4](./02-anchor-deep-dive.md#64-zero-copy-for-large-accounts)), `bytemuck::from_bytes` in native code, and pointer casts in Pinocchio.
+Consequences:
+
+- A zero-copy account **cannot be read with Borsh**, and a Borsh account **cannot be viewed with a pointer cast**. The bytes differ.
+- The size you allocate depends on the format. Account `space` for a zero-copy struct is its `repr(C)` size (16 here), not its Borsh size (9).
+- **Never mix the formats** for the same account type.
+
+#### Checking the layout at compile time
+
+Two tools make the layout checkable instead of assumed:
+
+- `core::mem::offset_of!` (stable since Rust 1.77) returns a field's byte offset.
+- A `const` assertion fails the build if the layout drifts:
+
+```rust
+use core::mem::{offset_of, size_of};
+
+#[repr(C)]
+struct Example { a: u8, b: u64 }
+
+const _: () = assert!(size_of::<Example>() == 16);
+const _: () = assert!(offset_of!(Example, b) == 8);
+```
+
+You can also make padding explicit, so no byte is hidden:
+
+```rust
+#[repr(C)]
+struct Example { a: u8, _pad: [u8; 7], b: u64 }   // same 16 bytes, padding is now a named field
+```
+
+Named padding matters for libraries. `bytemuck`'s `Pod` derive refuses a struct that has padding, so the padding has to be a field you wrote, not a gap the compiler inserted.
+
+#### Rules for deployed zero-copy structs
+
+- **Never reorder, insert, or remove fields** in a struct that has live accounts. The field order is the on-chain format. Reordering still compiles and runs, but every existing account now decodes to the wrong values.
+- Reserve spare bytes (`_reserved: [u8; N]`) up front if you expect to give them a meaning later. Growing an account later means reallocating it and migrating the data, which is far more work than using bytes you already reserved.
+- Use `try_from_bytes`, not `from_bytes`, when the input comes from an account. `from_bytes` panics on a length or alignment mismatch; `try_from_bytes` returns an error you can handle.
+
+#### Where you'll see it
+
+- **Anchor:** `#[account(zero_copy)]` with `AccountLoader` ([02 §6.4](./02-anchor-deep-dive.md#64-zero-copy-for-large-accounts)). Anchor requires the type to be `#[repr(C)]` [Likely]. Check the Anchor version you use.
+- **Native:** `bytemuck::try_from_bytes` (or `from_bytes`) over the account's data slice.
+- **Pinocchio:** raw pointer casts inside `unsafe` blocks. The layout rules are the same; nothing checks them for you.
 
 **Why the discriminator exists.** Bytes carry no type, so these two structs look identical in an account:
 
@@ -197,6 +268,7 @@ You're ready for Part B when you can answer, without looking:
 2. What happens at runtime if you call `borrow_mut()` twice on the same `RefCell` without dropping the first? What should program code use instead?
 3. You call `try_from_slice`, change a field, and return `Ok(())`. What's in the account afterwards?
 4. Why would `try_from_slice` fail on a 48-byte Anchor account holding a 40-byte struct?
+5. A struct `#[repr(C)] struct S { a: u8, b: u64, c: u8 }`: at which offsets do `a`, `b`, and `c` sit, and what is `size_of::<S>()`? Work it out from the three rules before you check.
 5. Two account types both start with a 32-byte pubkey. What stops one being passed as the other in Anchor? In Part C?
 
 <details>
