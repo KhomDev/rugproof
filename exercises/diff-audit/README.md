@@ -19,18 +19,18 @@ Each file under [`changes/`](./changes/) is a **real unified diff** to `base/src
 
 ```bash
 cd exercises/diff-audit/base
-git apply ../changes/03-partial-fix-owner-not-mint.patch
-cargo test            # the remaining failure IS the finding
-git apply -R ../changes/03-partial-fix-owner-not-mint.patch   # restore
+git apply ../changes/01-mint-check-helper.patch
+cargo test            # compare the failures with the base's
+git apply -R ../changes/01-mint-check-helper.patch   # restore
 ```
 
-| Change | What it is | Answer and what to find |
-| --- | --- | --- |
-| `01-safe-refactor.patch` | A refactor that moves the vault-mint check into a helper. | <details><summary>Answer</summary>**Safe.** Same checks, same order, same behaviour. The two destination-account exploit tests still fail exactly as on base; the review must not invent a new finding.</details> |
-| `02-drops-withdraw-signer.patch` | Removes the withdraw signer check. | <details><summary>Answer</summary>**Bug.** `withdraw` no longer checks `user_signed`, so an unsigned withdrawal pays out. The unsigned-withdraw exploit test joins the two destination failures. Sentence: *"Because `withdraw` no longer checks `user_signed`, an attacker can withdraw the vault's tokens with no signature."*</details> |
-| `03-partial-fix-owner-not-mint.patch` | Fixes the destination-account bug halfway. | <details><summary>Answer</summary>**Partial fix.** It adds the owner check, so the foreign-token exploit is rejected, but it never checks `user_token.mint`, so the same-owner, different-mint account is still paid. Only the wrong-mint test fails. Sentence: *"Because the fix checks `user_token.owner` but never `user_token.mint`, an attacker can still be paid in a token of a different mint."*</details> |
+The patch names are the PR titles their authors gave them, and the middle column is what each PR **claims** to do. Neither tells you whether the claim is true: that is your review. Some changes are safe; do not invent a finding for those.
 
-The point of `03` is that a **fix can be almost right**. Checking the owner is the obvious half; forgetting the mint is the half that lets a different asset out. A review that stops at "it now checks the owner" misses it.
+| Change | What the PR says | Answer and what to find |
+| --- | --- | --- |
+| `01-mint-check-helper.patch` | "Refactor: move the vault-mint check into a helper." | <details><summary>Answer</summary>**Safe.** Same checks, same order, same behaviour. The two destination-account exploit tests still fail exactly as on base; the review must not invent a new finding.</details> |
+| `02-withdraw-cleanup.patch` | "Clean up `withdraw`." | <details><summary>Answer</summary>**Bug.** `withdraw` no longer checks `user_signed`, so an unsigned withdrawal pays out. The unsigned-withdraw exploit test joins the two destination failures. Sentence: *"Because `withdraw` no longer checks `user_signed`, an attacker can withdraw the vault's tokens with no signature."*</details> |
+| `03-bind-destination-account.patch` | "Fix: bind the withdraw destination account." | <details><summary>Answer</summary>**Partial fix.** It adds the owner check, so the foreign-token exploit is rejected, but it never checks `user_token.mint`, so the same-owner, different-mint account is still paid. Only the wrong-mint test fails. Sentence: *"Because the fix checks `user_token.owner` but never `user_token.mint`, an attacker can still be paid in a token of a different mint."* The point is that a **fix can be almost right**: checking the owner is the obvious half; forgetting the mint is the half that lets a different asset out.</details> |
 
 ## How to work through it
 
@@ -39,4 +39,10 @@ The point of `03` is that a **fix can be almost right**. Checking the owner is t
 3. Apply it and run `cargo test`. Compare the failures with the base's two: a new failure is a regression, a remaining one is an unfinished fix, and an unchanged set is a safe diff.
 4. Write the missing sentence for the buggy ones in the guide's form: *"Because the program never checks ___, an attacker can ___."*
 
-`../scripts/check_diff_audit.sh` is what CI runs: the base has two failing exploit tests, `01` keeps exactly that set, `02` adds the unsigned-withdraw failure, and `03` leaves exactly the wrong-mint failure. If a "buggy" patch ever stops failing its test, the finding is gone.
+`../scripts/check_diff_audit.sh` is what CI runs: it pins, for the base and for every patch, exactly which exploit tests fail. If a patch's set of failures ever changes, the exercise has drifted and CI fails.
+
+<details><summary>What CI expects per patch (answers)</summary>
+
+The base has two failing exploit tests; `01` keeps exactly that set, `02` adds the unsigned-withdraw failure, and `03` leaves exactly the wrong-mint failure.
+
+</details>

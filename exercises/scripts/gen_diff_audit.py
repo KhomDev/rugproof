@@ -303,9 +303,9 @@ def make_patch(name, new_text):
 def main():
     base = BASE.read_text(encoding="utf-8")
     header = split_header(base)
-    make_patch("01-safe-refactor", variant(header, SAFE_REFACTOR))
-    make_patch("02-drops-withdraw-signer", variant(header, DROPS_SIGNER))
-    make_patch("03-partial-fix-owner-not-mint", variant(header, PARTIAL_FIX))
+    make_patch("01-mint-check-helper", variant(header, SAFE_REFACTOR))
+    make_patch("02-withdraw-cleanup", variant(header, DROPS_SIGNER))
+    make_patch("03-bind-destination-account", variant(header, PARTIAL_FIX))
 
 
 if __name__ == "__main__":
