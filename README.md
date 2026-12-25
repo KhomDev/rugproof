@@ -11,8 +11,8 @@
 
 <p align="center">
   <a href="https://github.com/KhomDev/rugproof/actions/workflows/ci.yml"><img src="https://github.com/KhomDev/rugproof/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/code-MIT-blue" alt="Code: MIT"></a>
-  <a href="./LICENSE-CONTENT"><img src="https://img.shields.io/badge/text-CC%20BY%204.0-lightgrey" alt="Text: CC BY 4.0"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/code-MITNC--1.1-blue" alt="Code: MITNC-1.1"></a>
+  <a href="./LICENSE-CONTENT"><img src="https://img.shields.io/badge/text-MITNC--1.1-blue" alt="Text: MITNC-1.1"></a>
 </p>
 
 <p align="center">
@@ -120,10 +120,10 @@ Found an error, a broken example, or something out of date? Issues and PRs are w
 
 ## License
 
-- **Guide text** (the `.md` guides and images): [CC BY 4.0](./LICENSE-CONTENT). Share and adapt with attribution.
-- **Code** (exercises, workflows and code snippets): [MIT](./LICENSE).
+- **Guide text** (the `.md` guides and images): [MITNC-1.1](./LICENSE-CONTENT).
+- **Code** (exercises, workflows and code snippets): [MITNC-1.1](./LICENSE).
 
-This split keeps the code freely reusable in any project while asking for credit when the writing is reused.
+Both files have the same terms: MIT + No Capture. You may use, change, share and sell the work if you keep the notices, unless Section 2 excludes you.
 
 ## Disclaimer
 

@@ -34,4 +34,4 @@ This repo contains deliberately vulnerable **example** code. If you believe you'
 
 ## License
 
-By contributing, you agree that your code contributions are licensed under MIT and your text contributions under CC BY 4.0, as described in the README.
+By contributing, you agree that your contributions, code and text, are licensed under the MIT + No Capture License (MITNC-1.1), as described in the README.
