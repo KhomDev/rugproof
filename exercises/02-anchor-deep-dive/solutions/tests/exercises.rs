@@ -305,6 +305,18 @@ fn l3_1_initialize_rejections_leave_state_unchanged() {
         1,
         AnchorError::AccountAlreadyInUse,
     );
+    // Each way of being "in use" is enough on its own.
+    let mut allocated = empty_config();
+    allocated.data = vec![0; CONFIG_SPACE];
+    check(
+        allocated,
+        signer(ADMIN),
+        1,
+        AnchorError::AccountAlreadyInUse,
+    );
+    let mut foreign = empty_config();
+    foreign.owner = MALLORY;
+    check(foreign, signer(ADMIN), 1, AnchorError::AccountAlreadyInUse);
     assert!(initialize_config(&PROGRAM, &mut empty_config(), &signer(ADMIN), MAX_FEE_BPS).is_ok());
 }
 
@@ -382,6 +394,31 @@ fn l3_3_rewards_split_pro_rata() {
     let (paid, out) = unstake(&mut pool, &mut a, &signer(ADMIN), 100).unwrap();
     assert_eq!((paid, out, pool.total_staked), (100, 100, 700));
     assert_eq!(pending(&pool, &a), Ok(0), "rewards are paid once");
+}
+
+#[test]
+fn l3_3_changing_a_stake_pays_what_was_pending() {
+    let mut pool = Pool::default();
+    let mut a = staker(ADMIN);
+    assert_eq!(stake(&mut pool, &mut a, &signer(ADMIN), 100), Ok(0));
+    distribute(&mut pool, 500).unwrap();
+    assert_eq!(
+        stake(&mut pool, &mut a, &signer(ADMIN), 100),
+        Ok(500),
+        "staking more must not swallow the pending rewards"
+    );
+    assert_eq!(pending(&pool, &a), Ok(0));
+    distribute(&mut pool, 400).unwrap();
+    assert_eq!(
+        unstake(&mut pool, &mut a, &signer(ADMIN), 50),
+        Ok((400, 50))
+    );
+    distribute(&mut pool, 300).unwrap();
+    assert_eq!(
+        pending(&pool, &a),
+        Ok(300),
+        "a partial unstake keeps earning on what is left"
+    );
 }
 
 #[test]

@@ -185,6 +185,13 @@ fn ci_exploits_verdict() {
 }
 
 #[test]
+#[ignore = "run by check_blind.sh"]
+fn ci_every_attack_succeeds() {
+    let succeeded = check_exploits().err().map_or(0, |broken| broken.len());
+    assert_eq!(succeeded, exploits().len(), "an attack no longer works");
+}
+
+#[test]
 fn honest_prop_refunds_conserve_lamports() {
     let (state, bank) = setup();
     let mut accs = vec![

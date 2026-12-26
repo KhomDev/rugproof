@@ -308,8 +308,8 @@ Each term below gets a one-line meaning and the code you'll see it in. Client-si
 | Bump | The extra seed byte that pushes a PDA off the curve | `u8`, Anchor `ctx.bumps.vault` |
 | CPI | One program calling another | `invoke`, `invoke_signed`, Anchor `CpiContext` |
 | Sysvar | Special read-only accounts with cluster data | `Clock::get()?`, `Rent::get()?`, Instructions sysvar |
-| Slot / epoch | \~400 ms block slot; epoch ≈ 2 days of slots | `Clock::get()?.slot`, `.unix_timestamp` |
-| Blockhash | Recent hash a tx must include; expires after \~150 slots | client: `getLatestBlockhash` |
+| Slot / epoch | Block slot, long \~400 ms and cut to 200 ms by feature gates in 2026; an epoch is 432,000 slots, now about a day | `Clock::get()?.slot`, `.unix_timestamp` |
+| Blockhash | Recent hash a tx must include; expires after 150 blocks (\~30 s at 200 ms slots) | client: `getLatestBlockhash` |
 | Compute units (CU) | Gas-like execution budget; 200k per ix default, 1.4M per tx max | `ComputeBudgetInstruction::set_compute_unit_limit` |
 | Entrypoint | The function the runtime calls in your program | `entrypoint!(process_instruction)` |
 | Discriminator | Bytes at the start of data that say which type/instruction this is | Anchor: first 8 bytes of `sha256("account:Name")` |
@@ -1095,7 +1095,7 @@ Tokens are the reason most Solana programs exist, and the token program's accoun
 
 Token-2022 accounts start with the same bytes, then an account-type byte and TLV extensions. \[Certain\]
 
-**Authorities a defender records.** `mint_authority` and `freeze_authority` (and, on Token-2022, the extension list) are powers someone can use against holders and against a vault that custodians the mint. Part E shows you where those fields live. How to look them up on a *live* mint, without sending a transaction, is [03 §3.6](./03-solana-security-deep-dive.md#36-read-only-verification-explorers-and-the-cli). The bug-class view is [04 §1.14](./04-advanced-security-and-exploits.md#114-token-2022-extension-pitfalls) and [04 §1.15](./04-advanced-security-and-exploits.md#115-upgrade-authority-and-admin-key-risk).
+**Authorities a defender records.** `mint_authority` and `freeze_authority` (and, on Token-2022, the extension list) are powers someone can use against holders and against a vault that holds the mint's tokens. Part E shows you where those fields live. How to look them up on a *live* mint, without sending a transaction, is [03 §3.6](./03-solana-security-deep-dive.md#36-read-only-verification-explorers-and-the-cli). The bug-class view is [04 §1.14](./04-advanced-security-and-exploits.md#114-token-2022-extension-pitfalls) and [04 §1.15](./04-advanced-security-and-exploits.md#115-upgrade-authority-and-admin-key-risk).
 
 ### E.2 Reading a token account (native)
 
@@ -1466,7 +1466,7 @@ fn withdraw(accounts: &[AccountInfo], amount: u64) -> ProgramResult {
 
 - [ ] **3.1 Port.** Build the Part D Anchor vault and port your `Close` from 2.2 using `close = authority`. Run `cargo expand` and find the generated close code.
 - [ ] **3.2 Break it on purpose.** For each of `has_one`, `seeds`, `Signer`, write a PoC test that succeeds once that one constraint is removed.
-- [ ] **3.3 Token vault with accounting.** Extend the Part E token vault with a per-user `Position` PDA (`[b"position", mint, user]`) storing deposited shares, and a `withdraw_tokens` that only allows withdrawing your own share. Use your share math from 1.3.
+- [ ] **3.3 Token vault with accounting.** Extend the Part E token vault with a per-user `Position` PDA (`[b"position", mint, user]`) storing deposited shares, and a `withdraw_tokens` that only allows withdrawing your own share. Use your share math from [00, exercise 3.2](./00-rust-fundamentals.md#exercises).
 - [ ] **3.4 Find the bugs.** The struct below has at least four bugs. List each, the attack, and the fix. Answers are below.
 
 ```rust
@@ -1524,10 +1524,10 @@ When levels 1–3 are done (and after [02 · Anchor Deep-Dive](./02-anchor-deep-
 
 | Deep-dive section | Builds on (this guide) | Make sure you can… |
 | --- | --- | --- |
-| 1.1–1.3 Accounts, ownership rules, signer/writable | A.2, A.3, B.2–B.4, C | Point to the line in your Part C vault that each ownership rule protects |
+| 1.1–1.3 Accounts, ownership rules, signer/writable | A.1, B.2–B.4, C | Point to the line in your Part C vault that each ownership rule protects |
 | 1.4 Rent | B.6, C check (7), exercise 2.3 | Explain the pre-funding DoS using your own test |
 | 1.5 PDAs | B.5, C check (5), E (vault authority) | Say why `[b"authority", mint]` in Part E is shared and what that requires |
-| 1.6 Transactions, duplicates, introspection | B.3, exercise 2.4 | Explain duplicates using the `Rc<RefCell<…>>` model from A.3 |
+| 1.6 Transactions, duplicates, introspection | B.3, exercise 2.4 | Explain duplicates using the `Rc<RefCell<…>>` model from A.1 |
 | 2 Anchor, as an auditor | D, exercise 3.1–3.4 | Do deep-dive exercise 2.3 in under 10 minutes |
 | 3.6 Read-only verification | B.1, E, exercise 1.3–1.4 | Fill an upgrade-authority and mint-authority sheet from an explorer without sending a transaction |
 | 3.1 System Program | B.6, B.7, C | Say why `withdraw` in Part C can't use System `transfer` |
@@ -1536,7 +1536,7 @@ When levels 1–3 are done (and after [02 · Anchor Deep-Dive](./02-anchor-deep-
 | 4 CPIs | B.7, C (`invoke_signed`), E.4 (`reload`) | Trace signer privilege through your Part E withdraw |
 | 5 Protocols | All of it | Read Raydium CP-Swap's `swap_base_input.rs` and list every account check |
 | 6 Bug classes | C.3, exercise 3.2, 3.4, 4.1 | Map each sealevel-attack to a check from C.3 |
-| 7 Runtime | A.3, B.2, F | Explain what `deserialize_parameters` does with your vault's lamport change |
+| 7 Runtime | A.1, B.2, F | Explain what `deserialize_parameters` does with your vault's lamport change |
 
 **How to read it:** one deep-dive section per day. Before each, write down the three most important points you expect it to make, then read and compare. Note anything that still doesn't click; if the guide is unclear, [open an issue](https://github.com/KhomDev/rugproof/issues) so it can be improved.
 

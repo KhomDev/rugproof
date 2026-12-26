@@ -9,7 +9,15 @@ set -euo pipefail
 cd "$1"
 
 cargo test -q -p capstone-solution
-cargo test -q -p capstone honest_
+honest="$(cargo test -p capstone --test capstone honest_)" || {
+  echo "$honest"
+  echo "::error::an honest_* test failed in $1"
+  exit 1
+}
+if ! grep -q '^test result: ok\. [1-9][0-9]* passed' <<<"$honest"; then
+  echo "::error::no honest_* tests ran in $1"
+  exit 1
+fi
 
 mapfile -t exploits < <(cargo test -q -p capstone --test capstone -- --list 2>/dev/null \
   | sed -n 's/^\(exploit_[A-Za-z0-9_]*\): test$/\1/p')

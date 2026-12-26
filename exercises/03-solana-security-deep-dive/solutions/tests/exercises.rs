@@ -57,6 +57,11 @@ fn l1_1_check_owner() {
         check_owner(&a, &ATTACKER_PROGRAM),
         Err(SecurityError::IllegalOwner)
     );
+    assert_eq!(
+        check_owner(&a, &ALICE),
+        Err(SecurityError::IllegalOwner),
+        "the account's own key is not its owner"
+    );
 }
 
 #[test]
@@ -250,6 +255,11 @@ fn l3_1_sysvar_by_key_not_by_contents() {
         check_sysvar(&fake, &INSTRUCTIONS_SYSVAR_ID),
         Err(SecurityError::InvalidSysvar)
     );
+    fake.owner = INSTRUCTIONS_SYSVAR_ID;
+    assert_eq!(
+        check_sysvar(&fake, &INSTRUCTIONS_SYSVAR_ID),
+        Err(SecurityError::InvalidSysvar)
+    );
     assert_eq!(
         check_sysvar(&real, &CLOCK_SYSVAR_ID),
         Err(SecurityError::InvalidSysvar)
@@ -277,6 +287,15 @@ fn l3_2_initialize_once() {
         initialize_vault(&mut [0u8; 3], &ALICE),
         Err(SecurityError::InvalidArgument)
     );
+    for i in 0..VAULT_LEN {
+        let mut dirty = vec![0u8; VAULT_LEN];
+        dirty[i] = 1;
+        assert_eq!(
+            initialize_vault(&mut dirty, &MALLORY),
+            Err(SecurityError::AlreadyInitialized),
+            "byte {i} is in use"
+        );
+    }
 }
 
 #[test]
@@ -296,6 +315,15 @@ fn l3_2_close_account() {
         close_account(&mut me, &mut me2),
         Err(SecurityError::DuplicateAccount)
     );
+    let mut acc = AccountInfo::new(ALICE, PROGRAM, 500, VAULT_LEN).writable();
+    initialize_vault(&mut acc.data, &ALICE).unwrap();
+    let mut full = AccountInfo::new(BOB, SYSTEM_PROGRAM_ID, u64::MAX, 0).writable();
+    let before = (acc.clone(), full.clone());
+    assert_eq!(
+        close_account(&mut acc, &mut full),
+        Err(SecurityError::Overflow)
+    );
+    assert_eq!((acc, full), before, "an error must change nothing");
 }
 
 fn use_(name: &'static str, role: Role, mutated: bool, checks: Checks) -> AccountUse {
@@ -379,6 +407,13 @@ fn l3_3_audit_finds_every_missing_check() {
     ];
     want.sort();
     assert_eq!(audit(&accounts), want);
+    // One `distinct` check covers the pair, whichever account has it.
+    for i in [2, 3] {
+        let mut accounts = accounts.clone();
+        accounts[i].checks.distinct = true;
+        let found = audit(&accounts);
+        assert!(!found.contains(&Finding::PossibleDuplicate("from", "to")));
+    }
 }
 
 // ---- Property tests ------------------------------------------------------

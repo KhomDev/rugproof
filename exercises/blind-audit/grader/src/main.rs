@@ -76,10 +76,15 @@ struct AnswerKey {
 }
 
 fn strip_comment(line: &str) -> &str {
-    match line.find('#') {
-        Some(i) => &line[..i],
-        None => line,
+    let mut in_string = false;
+    for (i, c) in line.char_indices() {
+        match c {
+            '"' => in_string = !in_string,
+            '#' if !in_string => return &line[..i],
+            _ => {}
+        }
     }
+    line
 }
 
 /// Parse `key = value` where value is a quoted string, an integer, or an
@@ -387,10 +392,9 @@ fn main() -> ExitCode {
         let missed = max - accepted;
         println!("  total planted     : {max}");
         println!("  missed (total)    : {missed}");
-    }
-
-    if score == max && false_positives.is_empty() {
-        println!("\nPerfect: every planted bug found, no false positives.");
+        if score == max {
+            println!("\nPerfect: every planted bug found, no false positives.");
+        }
     }
     ExitCode::SUCCESS
 }
@@ -402,4 +406,16 @@ fn join_keys(key: &AnswerKey) -> String {
 fn fail(msg: &str) -> ExitCode {
     eprintln!("error: {msg}");
     ExitCode::from(2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hash_sign_inside_a_string_is_not_a_comment() {
+        let text = "[[finding]] # one\nimpact = \"#1 risk: anyone can drain it\" # note\n";
+        let findings = parse_findings(text).unwrap();
+        assert_eq!(findings[0].impact, "#1 risk: anyone can drain it");
+    }
 }

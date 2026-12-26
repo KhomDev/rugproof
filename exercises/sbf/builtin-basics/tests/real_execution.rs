@@ -8,9 +8,10 @@ use litesvm::LiteSVM;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 
-/// Rent-exempt minimum for a 0-data System account: 890,880 lamports under the
-/// runtime's default rent parameters. A transfer that leaves a new account
-/// below this fails with `InsufficientFundsForRent`, so tests that create
+/// Enough for a 0-data System account to be rent-exempt: 890,880 lamports was
+/// the minimum under the original rent. LiteSVM 0.18.3 follows mainnet's lower
+/// price and asks for 650,240. A transfer that leaves a new account below the
+/// minimum fails with `InsufficientFundsForRent`, so tests that create
 /// accounts send at least this much.
 const RENT_MIN: u64 = 890_880;
 

@@ -163,6 +163,12 @@ fn l3_3_move_lamports() {
     assert_eq!((*a.borrow(), *b.borrow()), (7, 3));
     assert_eq!(move_lamports(&a, &a, 1), Err(VaultError::DuplicateAccount));
     assert_eq!(*a.borrow(), 7);
+    let full = RefCell::new(u64::MAX);
+    assert_eq!(move_lamports(&a, &full, 1), Err(VaultError::Overflow));
+    assert_eq!((*a.borrow(), *full.borrow()), (7, u64::MAX));
+    let short = VaultError::InsufficientFunds { have: 7, need: 8 };
+    assert_eq!(move_lamports(&a, &b, 8), Err(short));
+    assert_eq!((*a.borrow(), *b.borrow()), (7, 3));
     let _held = b.borrow(); // someone else holds a borrow: must error, not panic
     assert!(move_lamports(&a, &b, 1).is_err());
     assert_eq!(*a.borrow(), 7);

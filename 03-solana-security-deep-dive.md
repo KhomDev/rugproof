@@ -69,7 +69,7 @@ The address is **not** stored in the account; it is the key that indexes it. Two
 
 ### 1.2 The runtime's ownership rules
 
-Agave enforces these rules at the moment of every write: each mutation goes through \`BorrowedAccount\` methods in \`transaction-context\` (\`set\_data\`, \`set\_lamports\`, \`set\_owner\`), and after an sBPF program returns, \`deserialize\_parameters\` replays its changes through those same checks. Older validators diffed pre- and post-state; the rules are the same. These are the only guarantees you get for free: \[Certain\]
+Agave enforces these rules at the moment of every write: each mutation goes through `BorrowedAccount` methods in `transaction-context` (`set_data`, `set_lamports`, `set_owner`), and after an sBPF program returns, `deserialize_parameters` replays its changes through those same checks. Older validators diffed pre- and post-state; the rules are the same. These are the only guarantees you get for free: \[Certain\]
 
 1. Only the **owner** program may change `data`.
 2. Only the **owner** may *decrease* `lamports`. Any program may *increase* lamports of a writable account.
@@ -115,7 +115,7 @@ When a client builds the message, a key listed several times gets the **union** 
 
 ### 1.4 Rent
 
-Storage costs lamports. Since rent collection was disabled for new accounts, every new account must be **rent-exempt**: hold at least `Rent::minimum_balance(data_len)` lamports, roughly 0.00089 SOL base + \~0.00000696 SOL per byte at historical parameters. \[Likely; check `Rent::default()` and any SIMD changing rent price\]
+Storage costs lamports. Since rent collection was disabled for new accounts, every new account must be **rent-exempt**: hold at least `Rent::minimum_balance(data_len)` lamports. The formula is `(128 + data_len) × price per byte`. The price was 6,960 lamports for years (890,880 for an empty account, 2,039,280 for a token account); feature gates cut it in steps during 2026, to 2,575 lamports in December (329,600 and 754,475), and further cuts are written but not active. Never hard-code it: read `Rent::get()`. \[Certain: mainnet Rent sysvar, read 2026-12-26\]
 
 Security-relevant consequences:
 
@@ -148,7 +148,7 @@ A transaction carries: signatures, a message header, `account_keys`, a recent bl
 
 - The **same account can appear more than once** in an instruction's account list. Programs that take `from` and `to` without checking they differ get self-transfer bugs, and anything that holds two mutable references to the same data must handle aliasing. \[Certain\]
 - **Address Lookup Tables** (v0 transactions) let a transaction reference up to 256 accounts by index into an on-chain table. Lookup-table accounts can never be signers. \[Certain\]
-- Transaction size limit is 1232 bytes. This is why protocols push complexity into `remaining_accounts` and multi-instruction flows, which creates its own bugs. \[Certain\]
+- Legacy and v0 transactions are limited to 1232 bytes; v1 transactions (SIMD-0385, active on mainnet since September 2026) allow 4096. The small limit is why protocols push complexity into `remaining_accounts` and multi-instruction flows, which creates its own bugs. \[Certain\]
 - **Instruction introspection**: the Instructions sysvar lets a program read the other instructions in its transaction. Used for flash-loan repayment checks and ed25519/secp256k1 signature verification; misused in signature-verification bugs (part 6). \[Certain\]
 
 ### 1.7 Mental model to keep
@@ -176,7 +176,7 @@ For each field, write one sentence of the form "this account is proven to be …
 5. **Arithmetic.** Overflow checks only if `overflow-checks = true` in the release profile (Anchor templates set it; verify `Cargo.toml`). Rounding direction, never. \[Certain\]
 6. **Order of instructions in the transaction**, flash-loan style composition, and whether the same instruction appears twice.
 7. **`/// CHECK:` comments are documentation, not code.** The compiler only checks the comment exists.
-8. **Constraint evaluation order.** Constraints run in field order, so a `constraint` that reads a field validated later in the struct sees unvalidated data. \[Likely\]
+8. **Constraint evaluation order.** All account types are checked first, then constraints run in field order. A `constraint` that reads a later field sees an account of the right type whose own constraints have not run yet ([02 §5.5](./02-anchor-deep-dive.md#55-evaluation-order)). \[Certain for Anchor 1.2.2\]
 
 ### 2.3 Exercise
 
@@ -209,7 +209,7 @@ Owns every wallet and every uninitialized account. Instructions that matter: `Cr
 
 | Instruction | Requires | Security notes |
 | --- | --- | --- |
-| `CreateAccount` | `from` signs, `to` signs (keypair or PDA via `invoke_signed`), `to` has 0 lamports and no data | Fails if `to` already holds lamports: the pre-funding DoS. Robust code does `transfer` (shortfall) + `allocate` + `assign` instead |
+| `CreateAccount` | `from` signs, `to` signs (keypair or PDA via `invoke_signed`), `to` has 0 lamports and no data | Fails if `to` already holds lamports: the pre-funding DoS. Robust code does `transfer` (shortfall) + `allocate` + `assign` instead, or uses `CreateAccountAllowPrefund` (SIMD-0312, active on mainnet since May 2026) |
 | `Transfer` | `from` signs, `from` owned by System, `from` has **no data** | You cannot `system_program::transfer` out of a PDA that holds data; the owning program must debit lamports directly |
 | `Allocate` / `Assign` | Account signs, owned by System | `Assign` is how ownership moves to your program; once moved, only your program can move it back (and only with zeroed data) |
 
@@ -232,7 +232,7 @@ What it does **not** check, and you must:
 
 - That the destination is the account *your* protocol intended (e.g. the pool vault, not an attacker's account of the same mint).
 - That `source != destination` is meaningful for your accounting (self-transfer succeeds and changes nothing).
-- Decimals: `Transfer` ignores them; `TransferChecked` takes `mint` and `decimals` and is the only form that works with Token-2022 extensions.
+- Decimals: `Transfer` ignores them; `TransferChecked` takes `mint` and `decimals`, and Token-2022 accepts nothing else for accounts with the transfer-fee, transfer-hook or pausable extension (`MintRequiredForTransfer`).
 - That an account's `owner` field (the token-level owner) relates to anything in your program. **`AccountInfo.owner` (= Token program) and `TokenAccount.owner` (= wallet or PDA) are different things**; confusing them is a classic bug.
 - `CloseAccount` requires zero balance (except native SOL), and sends lamports where the close authority says. A protocol that lets users pass a token account it later expects to exist can be griefed by closing it.
 
@@ -268,7 +268,7 @@ Rule of thumb for auditing: list every extension, then decide for each whether t
 
 ### 3.5 The upgradeable BPF loader (loader-v3, `BPFLoaderUpgradeab1e11111111111111111111111`)
 
-Still the default for new deployments in late 2026; loader-v4 exists and sBPFv3 deployment requirements are scheduled with Agave 4.4. \[Likely\]
+Still the loader for new deployments in late 2026. Its planned successor, loader-v4, was abandoned and never activated on mainnet; sBPFv3 programs have been deployable since June 2026. \[Certain: `feature-set/src/lib.rs` at Agave 4.4.2 and the mainnet feature accounts, read 2026-12-26\]
 
 A deployed program is **three accounts**: \[Certain\]
 
@@ -276,7 +276,7 @@ A deployed program is **three accounts**: \[Certain\]
 2. **ProgramData** account: PDA of the loader with seed = program ID; data = `ProgramData { slot, upgrade_authority_address: Option<Pubkey> }` followed by the ELF.
 3. **Buffer** account (transient): where bytecode is written in chunks before `DeployWithMaxDataLen` / `Upgrade`.
 
-Instructions: `InitializeBuffer`, `Write`, `DeployWithMaxDataLen`, `Upgrade`, `SetAuthority` / `SetAuthorityChecked`, `Close`, `ExtendProgram` (now permissionless-by-authority variants exist). \[Likely\]
+Instructions: `InitializeBuffer`, `Write`, `DeployWithMaxDataLen`, `Upgrade`, `SetAuthority` / `SetAuthorityChecked`, `Close`, `ExtendProgram` (permissionless: anyone may pay to extend a program that is not immutable, with a minimum extension size). \[Certain at Agave 4.4.2\]
 
 Security points:
 
@@ -286,7 +286,7 @@ Security points:
 - **Buffer accounts** have their own authority; a leaked buffer authority lets an attacker swap the bytecode before deploy. Verify buffers with `solana-verify` and verifiable builds.
 - **Closing a program** is permanent for that address; its program ID can never be redeployed.
 
-Source: Agave `programs/bpf_loader/src/lib.rs` (the processor for all BPF loaders, including execution entry; see part 7) and `programs/loader-v4/src/lib.rs`.
+Source: Agave `programs/bpf_loader/src/lib.rs` (the processor for all BPF loaders, including execution entry; see part 7).
 
 <a id="36-read-only-verification-explorers-and-the-cli"></a>
 ### 3.6 Read-only verification: explorers and the CLI
@@ -347,7 +347,7 @@ Walk this list on every mint a protocol will hold, reward, or price against. Lay
 4. A burned *minimum liquidity* share that some AMMs mint into a permanent lock (look for this in `initialize` — part 5.1 flags it in Raydium CP-Swap) is not the same as "the team cannot withdraw the rest of the LP." Record both.
 5. If there is no LP token because the market is a different design (lending reserves, a perp, an order book), say so and inspect who can withdraw the reserves instead of forcing an LP-lock story onto it.
 
-Write the answers down before you read a single handler. The leftover trust assumptions become the first page of a due-diligence report ([04, capstone](./04-advanced-security-and-exploits.md#exercises)). For the specific "rug levers" a seller keeps (live mint authority, freeze authority, Token-2022 permanent delegate and transfer-hook fees, unlocked or team-held LP, a mutable upgrade authority, and bonding-curve migration), the one home is [04 §1.17 Rug anatomy](./04-advanced-security-and-exploits.md#117-rug-anatomy-the-switches-a-seller-keeps); this section is the tool list it tells you to use.
+Write the answers down before you read a single handler. The leftover trust assumptions become the first page of a due-diligence report ([04, capstone](./04-advanced-security-and-exploits.md#exercises)). For the specific "rug levers" a seller keeps (live mint authority, freeze authority, Token-2022 permanent delegate, transfer fee and transfer hook, unlocked or team-held LP, a mutable upgrade authority, and bonding-curve migration), the one home is [04 §1.17 Rug anatomy](./04-advanced-security-and-exploits.md#117-rug-anatomy-the-switches-a-seller-keeps); this section is the tool list it tells you to use.
 
 ## 4. CPIs and how privileges flow
 
@@ -390,15 +390,15 @@ Consequences:
 
 - Rust structs deserialized *before* the CPI (Anchor `Account<T>`, or your own `T::try_from_slice`) are **stale** after it. Re-read (`.reload()`) before using balances again. \[Certain\]
 - With Anchor, mutated `Account<T>` fields are only serialized back on `exit()` at the end of the handler. If you modify `pool.reserve` and then CPI into a program that reads `pool`, it sees the *old* bytes. Call `pool.exit()` or write manually first. \[Likely\]
-- Since direct-mapping work (account data mapped into the VM rather than copied), some realloc and pointer edge cases changed; verify behaviour for the feature set active on the cluster. \[Guessing\]
+- Account data is now mapped into the VM rather than copied (direct mapping, active on mainnet since 24–25 November 2026), so some realloc and pointer edge cases changed. A test cluster or an older LiteSVM may still copy: check its feature set. \[Certain for activation; [Likely] for which edge cases\]
 
 ### 4.4 Limits
 
 | Limit | Value | Why it matters |
 | --- | --- | --- |
-| CPI depth | Historically 4 nested CPIs below the top-level instruction; Agave has a \`raise\_cpi\_nesting\_limit\_to\_8\` feature (SIMD-0268) that raises nesting to 8. Exceeding it returns \`CallDepth\` | Deep composition (aggregator → AMM → Token-2022 → transfer hook) can hit the limit and revert \[Likely; verify current feature status\] |
+| CPI depth | 4 nested CPIs below the top-level instruction on mainnet. The `raise_cpi_nesting_limit_to_8` feature (SIMD-0268) would raise it to 8 and was not active on 2026-12-26. Exceeding the limit returns `CallDepth` | Deep composition (aggregator → AMM → Token-2022 → transfer hook) can hit the limit and revert \[Certain; re-check the feature status\] |
 | Reentrancy | Direct self-recursion (A→A) allowed; indirect (A→B→A) rejected with `ReentrancyNotAllowed` | Solana's built-in reentrancy guard. But it does *not* stop cross-instruction composition in one tx (part 6) \[Certain\] |
-| Accounts per CPI | \`MAX\_CPI\_ACCOUNT\_INFOS\` = 255; at most 16 signer seed sets (\`MAX\_SIGNERS\`), each ≤ 16 seeds | Large batched CPIs fail \[Likely\] |
+| Accounts per CPI | `MAX_CPI_ACCOUNT_INFOS` = 255; at most 16 signer seed sets (`MAX_SIGNERS`), each ≤ 16 seeds | Large batched CPIs fail \[Likely\] |
 | Return data | 1024 bytes via `set_return_data` / `get_return_data`, tagged with the setting program ID | Always check the program ID returned matches the callee you expected \[Certain\] |
 | Compute | Callee consumes from the same transaction budget | A hostile callee (e.g. a transfer hook) can burn CU to DoS your instruction |
 
@@ -527,7 +527,7 @@ For the canonical insecure/secure examples, work through [sealevel-attacks](http
 | 3 | Type cosplay | Two account types same layout; no discriminator check | Anchor discriminators | [§1.3](./04-advanced-security-and-exploits.md#13-account-confusion-and-type-cosplay) | Pass a `User` where a `Admin` is expected |
 | 4 | Initialization | Re-init an existing account, overwriting authority | `init` (not `init_if_needed`), `is_initialized` flags | [§1.7](./04-advanced-security-and-exploits.md#17-reinitialization) | Attacker re-initializes a vault and becomes its authority |
 | 5 | Arbitrary CPI | Callee program ID not checked | `Program<'info, Token>` | [§1.6](./04-advanced-security-and-exploits.md#16-arbitrary-cpi) | Fake token program "transfers" nothing |
-| 6 | Duplicate mutable accounts | Same account passed twice for two roles | Key inequality constraint; 1.x default rejection | [§1.9](./04-advanced-security-and-exploits.md#19-duplicate-mutable-accounts) | `from == to` double-counts rewards |
+| 6 | Duplicate mutable accounts | Same account passed twice for two roles | Key inequality constraint; 1.x default rejection (typed accounts only) | [§1.9](./04-advanced-security-and-exploits.md#19-duplicate-mutable-accounts) | `from == to` double-counts rewards |
 | 7 | Bump seed canonicalization | Non-canonical bump accepted from user | `bump` (canonical) or stored canonical bump | [§1.5](./04-advanced-security-and-exploits.md#15-pda-seed-collisions-and-bump-canonicalization) | Two "unique" PDAs for one logical key |
 | 8 | PDA sharing | One PDA authority across many users/pools | Seeds include the resource owner | [§1.5](./04-advanced-security-and-exploits.md#15-pda-seed-collisions-and-bump-canonicalization) | User A's instruction signs for pool B's vault |
 | 9 | Closing accounts | Lamports drained but data/owner left; revived in same tx | `close = target` | [§1.8](./04-advanced-security-and-exploits.md#18-closing-accounts-and-revival) | Reclaim rent, re-fund in the same tx, reuse a "closed" voucher |
@@ -675,7 +675,7 @@ for each account:
   u64 lamports
   u64 data_len
   [u8; data_len] data       // omitted under direct mapping: mapped directly instead
-  [u8; 10240] realloc space + align to 16
+  [u8; 10240] realloc space + align to 8
   u64 rent_epoch            // u64::MAX
   -- if dup --
   [u8;7] padding
@@ -689,13 +689,19 @@ Security takeaways from the layout:
 
 - **Duplicates are explicit.** The same account passed twice is one buffer entry plus a dup marker; both `AccountInfo`s point to the same `RefCell` data. That's the runtime basis for duplicate-mutable-account bugs. \[Certain\]
 - **Realloc is bounded by the pre-reserved 10 KiB** per instruction (and per CPI level); total size capped at 10 MiB (`MAX_PERMITTED_DATA_LENGTH`). \[Certain\]
-- **Direct mapping / virtual address space adjustments** change how account data is mapped (no copy), so reads past `data_len` into the realloc area and pointer tricks behave differently across feature sets. Check which flags are active on mainnet before claiming a memory-level exploit. \[Likely\]
+- **Direct mapping / virtual address space adjustments** change how account data is mapped (no copy), so reads past `data_len` into the realloc area and pointer tricks behave differently across feature sets. Both flags (`virtual_address_space_adjustments`, `account_data_direct_mapping`) are active on mainnet since 24–25 November 2026; check the feature set of the tool you test with before claiming a memory-level exploit. \[Certain for activation, read 2026-12-26\]
 
 ### 7.4 Execution pipeline at a glance
 
-&#91;embedded content: Agave execution path · 8 steps, CPI loop\]
+```text
+per transaction:  1–5 lock, validate, load  →  6–7 execute, loop over instructions
+per instruction:  8 push  →  9 loader  →  10 serialize + map  →  11 your program  →  13 return
+                  ↑                                                    │
+                  └──────────────── 12 CPI (privilege check) ──────────┘
+per transaction:  14 rent and lamport checks  →  15 commit
+```
 
-A CPI from your program re-enters at step 3 with the privilege check in front of it; everything after step 6 is the runtime re-validating what your program wrote.
+The numbers are the steps of 7.2. A CPI from your program re-enters at step 8 with the privilege check in front of it; everything from step 13 on is the runtime re-validating what your program wrote.
 
 ### 7.5 Exercises for this part
 
@@ -737,7 +743,7 @@ The graded set is now a top-level [Exercises](#exercises) section, at the end of
 | [anza-xyz/agave](https://github.com/anza-xyz/agave) | Runtime source, part 7 |
 | [anza-xyz/sbpf](https://github.com/anza-xyz/sbpf) | The VM: verifier, interpreter, JIT |
 | [solana-program/token](https://github.com/solana-program/token) | Token program, including p-token |
-| [Solana Improvement Documents](https://github.com/solana-foundation/solana-improvement-documents) | Every runtime change (search SIMD numbers cited in this guide: 0266, 0268, 0433, 0449) |
+| [Solana Improvement Documents](https://github.com/solana-foundation/solana-improvement-documents) | Every runtime change (search SIMD numbers cited in this guide: 0266, 0268, 0312, 0385, 0449) |
 | [p-token upgrade page](https://solana.com/upgrades/p-token) | What changed in the Token program in 2026 |
 | [sealevel-attacks](https://github.com/coral-xyz/sealevel-attacks) | Canonical bug-class examples |
 | [Solana Explorer](https://explorer.solana.com) | Official explorer: programs, mints, Token-2022 extensions |

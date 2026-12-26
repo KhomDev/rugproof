@@ -11,7 +11,9 @@ bash ../scripts/check_diff_audit.sh .          # applies each patch, runs the te
 
 ## The base program
 
-[`base/`](./base/src/lib.rs) is a small token vault. `deposit` and `withdraw` check the signer and the vault account. `withdraw` does **not** bind the destination token account: it never checks that account's mint or owner. [`base/tests/review.rs`](./base/tests/review.rs) encodes the honest behaviour plus four exploit tests. On the unpatched base, the honest tests and both signer tests pass, and two exploit tests fail (`to_foreign_token` and `to_wrong_mint_account`). Those two failures are the shipped bug.
+[`base/`](./base/src/lib.rs) is a small token vault. `deposit` and `withdraw` check the signer and the mint of the vault's token account. `withdraw` does **not** bind the destination token account: it never checks that account's mint or owner. [`base/tests/review.rs`](./base/tests/review.rs) encodes the honest behaviour plus four exploit tests. On the unpatched base, the honest tests and both signer tests pass, and two exploit tests fail (`to_foreign_token` and `to_wrong_mint_account`). Those two failures are the shipped bug.
+
+**What the model leaves out.** `Vault` counts shares for the whole vault, not per depositor, and a `TokenAccount` here carries no address, so nothing can compare it with `Vault::token_account`. In a real program both would be findings of their own: any signer could withdraw everyone's shares, and a depositor could pay into an account they own. No patch claims to fix them, so they are out of scope here, and a "safe" answer means the diff changes nothing, not that the program is safe to deploy.
 
 ## The changes
 

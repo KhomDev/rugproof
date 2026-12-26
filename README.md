@@ -58,7 +58,7 @@ Already fluent in Rust? Skim 00 and do its Level 3–4 exercises. Already shippi
 
 ## Run the exercises
 
-Every guide has a clearly headed **Exercises** section (eight graded items in 02–04; 00 and 01 have a longer levelled set). Hints and answers are in collapsible blocks. **Every guide also ships a runnable Cargo workspace** in [`exercises/`](./exercises/README.md): practice functions with a deep test suite (unit, property-based, adversarial, integration), plus a **capstone** where you spot the bug and then fix it.
+Every guide has a clearly headed **Exercises** section (eight graded items in 02 and 03, twelve in 04; 00 and 01 have a longer levelled set). Hints and answers are in collapsible blocks. **Every guide also ships a runnable Cargo workspace** in [`exercises/`](./exercises/README.md): practice functions with a deep test suite (unit, property-based, adversarial, integration), plus a **capstone** where you spot the bug and then fix it.
 
 | Guide | In the guide | Runnable workspace | Capstone |
 | --- | --- | --- | --- |

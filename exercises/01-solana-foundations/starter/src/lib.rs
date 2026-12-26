@@ -20,14 +20,16 @@ pub const EXEMPTION_THRESHOLD_YEARS: u64 = 2;
 /// Goal: compute the lamports an account with `data_len` bytes of data must hold to be rent
 /// exempt.
 ///
-/// Concept: an account below this balance is deleted by the runtime. The formula is in the doc
-/// comment, and the constants (`ACCOUNT_STORAGE_OVERHEAD`, `LAMPORTS_PER_BYTE_YEAR`,
-/// `EXEMPTION_THRESHOLD_YEARS`) are already defined above the function.
+/// Concept: every account must hold at least this balance. A transaction that would leave an
+/// account with less (but not zero) fails with `InsufficientFundsForRent`. The constants
+/// (`ACCOUNT_STORAGE_OVERHEAD`, `LAMPORTS_PER_BYTE_YEAR`, `EXEMPTION_THRESHOLD_YEARS`) are
+/// already defined above the function. They are mainnet's original values: mainnet lowered the
+/// price per byte in 2026, so a real program reads it with `Rent::get()` instead.
 ///
 /// Implement: the body of `rent_exempt_minimum(data_len: usize) -> Option<u64>`.
 ///
 /// Rules: `(128 + data_len) * 3480 * 2`, and `None` if any step overflows (the test passes
-/// `usize::MAX`). It must match mainnet: 0 bytes gives `890_880`, a token account (165 bytes)
+/// `usize::MAX`). With the original price, 0 bytes gives `890_880`, a token account (165 bytes)
 /// gives `2_039_280`, a mint (82 bytes) gives `1_461_600`.
 ///
 /// Run: `cargo test -p starter l1_1` and `cargo test -p starter prop_rent`

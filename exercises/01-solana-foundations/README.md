@@ -19,7 +19,7 @@ The functions you edit are in `starter/src/lib.rs`. The full test suite is in [`
 
 | # | Function | You prove that… |
 | --- | --- | --- |
-| 1.1 | `rent_exempt_minimum` | you can compute rent exemption exactly (checked against mainnet values: 890,880 lamports for 0 bytes, 2,039,280 for a token account) |
+| 1.1 | `rent_exempt_minimum` | you can compute rent exemption exactly (checked against mainnet's original values, before the 2026 price cuts: 890,880 lamports for 0 bytes, 2,039,280 for a token account) |
 | 1.2 | `can_modify` | only the owner program may debit or write an account, only if it is writable, and never an executable one |
 | 1.3 | `require_signer` | a signer check is a one-liner you never forget |
 | 2.1 | `next_account` | running out of accounts is an error, not a panic |

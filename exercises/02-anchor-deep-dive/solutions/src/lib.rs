@@ -361,7 +361,7 @@ pub fn initialize_config(
         return Err(AnchorError::ConstraintSigner);
     }
     let bump = check_seeds(&[CONFIG_SEED], &config.key, program_id)?;
-    if config.owner != SYSTEM_PROGRAM_ID || config.data.iter().any(|&b| b != 0) {
+    if config.owner != SYSTEM_PROGRAM_ID || !config.data.is_empty() {
         return Err(AnchorError::AccountAlreadyInUse);
     }
     if fee_bps > MAX_FEE_BPS {
@@ -502,7 +502,8 @@ pub struct UserStake {
 ///
 /// Run: `cargo test -p starter l3_3` and `cargo test -p starter prop_pool`
 ///
-/// Done when: `l3_3_rewards_split_pro_rata`, `l3_3_staking_rejections`,
+/// Done when: `l3_3_rewards_split_pro_rata`,
+/// `l3_3_changing_a_stake_pays_what_was_pending`, `l3_3_staking_rejections`,
 /// `l3_3_rewards_with_nobody_staked_are_parked` and `prop_pool_is_solvent` pass. The last one
 /// runs random stake, unstake and distribute sequences by two users and asserts that total
 /// rewards paid never exceed total rewards received, and that all staked tokens are returned.

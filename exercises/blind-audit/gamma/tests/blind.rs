@@ -121,3 +121,10 @@ fn ci_exploits_verdict() {
         "a planted bug is still exploitable in this target"
     );
 }
+
+#[test]
+#[ignore = "run by check_blind.sh"]
+fn ci_every_attack_succeeds() {
+    let succeeded = check_exploits().err().map_or(0, |broken| broken.len());
+    assert_eq!(succeeded, exploits().len(), "an attack no longer works");
+}
