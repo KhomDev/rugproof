@@ -294,7 +294,7 @@ pub struct Deposit<'info> {
 }
 ```
 
-`'info` is the lifetime of the instruction's input buffer (Foundations A.2): every account reference is valid until the instruction ends.
+`'info` is the lifetime of the instruction's input buffer (Foundations A.1): every account reference is valid until the instruction ends.
 
 ### 4.1 Every account type
 
