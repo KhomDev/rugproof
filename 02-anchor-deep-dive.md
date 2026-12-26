@@ -32,7 +32,7 @@ By the end of this guide you can:
 | Version | Status (Nov 2026) | Where you'll see it | Key differences |
 | --- | --- | --- | --- |
 | 0.29–0.32 | Legacy | Most audited production code today | `CpiContext::new(program.to_account_info(), …)`; duplicate `mut` accounts allowed silently; `@coral-xyz/anchor` TS package |
-| **1.x** | Current stable (stewarded by OtterSec) | New code, this guide's syntax | Targets Solana 3.x; `CpiContext::new(program_id, …)`; duplicate `mut` accounts rejected unless `dup`; `@anchor-lang/core`; IDL via Program Metadata Program |
+| **1.x** | Current stable (stewarded by OtterSec) | New code, this guide's syntax | Targets Solana 3.x; `CpiContext::new(program_id, …)`; duplicate `mut` accounts rejected unless `dup` (typed accounts only, [§5.1](#51-basic-flags)); `@anchor-lang/core`; IDL via Program Metadata Program |
 | 2.0 (rc) | Release candidate, a rewrite | Watch, don't build on it yet | Much smaller binaries, built-in fuzzing (Crucible) |
 
 All 1.x facts in this guide come from the [Anchor 1.0.0 release notes](https://www.anchor-lang.com/docs/updates/release-notes/1-0-0) and the [constraints reference](https://www.anchor-lang.com/docs/references/account-constraints), read on 2026-11-26/27. When auditing, always check the version in the target's `Cargo.lock` and read the matching source.
@@ -383,7 +383,9 @@ Constraints are the `#[account(...)]` attributes on a field. Each one becomes a 
 | --- | --- | --- |
 | `mut` | `account.is_writable`, and marks it to be serialized on exit | Who owns it (that's the type) |
 | `signer` | `account.is_signer` | Same as using `Signer<'info>` |
-| `dup` (1.x) | Allows this `mut` account to also appear in another `mut` slot | Without it, 1.x rejects duplicate mutable accounts; **0.x allows them silently** |
+| `dup` (1.x) | Allows this `mut` account to also appear in another `mut` slot | Without it, 1.x rejects duplicate mutable accounts of the types it writes back on exit; **0.x allows them silently** |
+
+The 1.x check covers only `Account`, `LazyAccount`, `InterfaceAccount` and `Migration` fields. It does **not** cover `AccountLoader`, `UncheckedAccount`, `SystemAccount`, `Signer`, plain `init` fields or `remaining_accounts`: compare those keys yourself. \[Certain for 1.2.2: `generate_duplicate_mutable_checks` in `lang/syn/src/codegen/accounts/try_accounts.rs`\]
 
 ### 5.2 Relationship constraints: where most bugs hide
 
@@ -1149,7 +1151,7 @@ Anchor reliably prevents the *mechanical* bugs (wrong owner, wrong type, missing
 | `init` can't re-initialize | `init_if_needed` handlers don't reset state |
 | `close` wipes and refunds | The right recipient; nothing still owed |
 | Errors revert everything | Every "bad" branch actually returns an error |
-| (1.x) Duplicate `mut` accounts rejected | (0.x) Duplicates handled by hand |
+| (1.x) Duplicate `mut` typed accounts rejected | Duplicates among `AccountLoader`, unchecked and `remaining_accounts`, and (0.x) all of them |
 
 ### 12.2 Anchor-specific bug patterns
 
