@@ -13,14 +13,14 @@ cargo test -p sbf-tests          # real SBF programs in LiteSVM (needs the .so f
 ```
 
 - **`builtin-basics`** proves the runtime path end to end with the System program, which LiteSVM ships compiled in: a transfer moves lamports, the payer is charged the real fee (`meta.fee`), a new account below rent-exemption is rejected, a corrupted signature is rejected before execution, and N transfers conserve lamports. **6 tests.**
-- **`sbf-tests`** deploys four **native SBF programs** built from `programs/`: a counter and a lamport vault, each in a flawed and a fixed version. Every program has honest tests that must pass on both builds, and an exploit test that must succeed on the flawed build and be rejected by the fixed one. **8 tests.**
+- **`sbf-tests`** deploys four **native SBF programs** built from `programs/`: a counter and a lamport vault, each in a flawed and a fixed version. Every program has honest tests that must pass on both builds, and an exploit test that must succeed on the flawed build and be rejected by the fixed one. One more test shows that the authority of a different vault cannot withdraw from this one. **9 tests.**
 
 | Program | Flaw | Honest use | Exploit |
 | --- | --- | --- | --- |
 | `counter_flawed` / `counter_fixed` | The stored authority is compared by key but never required to sign | The authority signs and increments | An attacker names the authority without a signature and moves the counter; the fixed build returns `MissingRequiredSignature` |
 | `vault_flawed` / `vault_fixed` | Same missing signer check on a program-owned lamport vault | The authority signs and withdraws | An attacker names the authority unsigned and drains the vault to an address they control; the fixed build rejects it |
 
-Each program uses a 0-byte rent-exempt minimum of **890,880 lamports** where it creates or checks an account.
+The tests fund empty accounts with **890,880 lamports**, the 0-byte rent-exempt minimum under LiteSVM's default rent. Mainnet lowered its rent in 2026, so a live cluster asks for less.
 
 ## Building the SBF programs
 

@@ -177,9 +177,10 @@ fn exploit_unsigned_authority_is_rejected_by_the_fixed_counter() {
 
 // ---- lamport vault -------------------------------------------------------
 
-fn vault_state(authority: Address) -> Vec<u8> {
+fn vault_state(authority: Address, vault: Address) -> Vec<u8> {
     let mut data = VAULT_TAG.to_vec();
     data.extend_from_slice(authority.as_ref());
+    data.extend_from_slice(vault.as_ref());
     data
 }
 
@@ -209,7 +210,7 @@ fn vault(name: &str, program_byte: u8) -> Vault {
         state,
         Account {
             lamports: 2_000_000,
-            data: vault_state(alice.pubkey()),
+            data: vault_state(alice.pubkey(), vault),
             owner: program_id,
             executable: false,
             rent_epoch: 0,
@@ -348,4 +349,39 @@ fn exploit_unsigned_withdraw_is_rejected_by_the_fixed_vault() {
     );
     assert_eq!(lamports(&v.svm, &v.vault), 1_000_000);
     assert_eq!(lamports(&v.svm, &v.destination.pubkey()), RENT_EXEMPT_0);
+}
+
+#[test]
+fn exploit_authority_of_another_vault_is_rejected_by_the_fixed_vault() {
+    let mut v = vault("vault_fixed", VAULT_FIXED_PROGRAM);
+    let mallory = Keypair::new();
+    fund(&mut v.svm, &mallory);
+    // Mallory controls a genuine state account, but for a different vault.
+    let mallory_state = address(0x31);
+    v.svm
+        .set_account(
+            mallory_state,
+            Account {
+                lamports: 2_000_000,
+                data: vault_state(mallory.pubkey(), address(0x32)),
+                owner: v.program_id,
+                executable: false,
+                rent_epoch: 0,
+            },
+        )
+        .expect("set mallory's vault state");
+    let ix = withdraw(
+        v.program_id,
+        mallory_state,
+        v.vault,
+        mallory.pubkey(),
+        v.destination.pubkey(),
+        400,
+        true,
+    );
+    assert!(
+        !send(&mut v.svm, &v.payer, &[&v.payer, &mallory], ix),
+        "a vault must only obey its own authority"
+    );
+    assert_eq!(lamports(&v.svm, &v.vault), 1_000_000);
 }
