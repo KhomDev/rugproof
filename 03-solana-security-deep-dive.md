@@ -390,13 +390,13 @@ Consequences:
 
 - Rust structs deserialized *before* the CPI (Anchor `Account<T>`, or your own `T::try_from_slice`) are **stale** after it. Re-read (`.reload()`) before using balances again. \[Certain\]
 - With Anchor, mutated `Account<T>` fields are only serialized back on `exit()` at the end of the handler. If you modify `pool.reserve` and then CPI into a program that reads `pool`, it sees the *old* bytes. Call `pool.exit()` or write manually first. \[Likely\]
-- Since direct-mapping work (account data mapped into the VM rather than copied), some realloc and pointer edge cases changed; verify behaviour for the feature set active on the cluster. \[Guessing\]
+- Account data is now mapped into the VM rather than copied (direct mapping, active on mainnet since 24–25 November 2026), so some realloc and pointer edge cases changed. A test cluster or an older LiteSVM may still copy: check its feature set. \[Certain for activation; [Likely] for which edge cases\]
 
 ### 4.4 Limits
 
 | Limit | Value | Why it matters |
 | --- | --- | --- |
-| CPI depth | Historically 4 nested CPIs below the top-level instruction; Agave has a \`raise\_cpi\_nesting\_limit\_to\_8\` feature (SIMD-0268) that raises nesting to 8. Exceeding it returns \`CallDepth\` | Deep composition (aggregator → AMM → Token-2022 → transfer hook) can hit the limit and revert \[Likely; verify current feature status\] |
+| CPI depth | 4 nested CPIs below the top-level instruction on mainnet. The `raise_cpi_nesting_limit_to_8` feature (SIMD-0268) would raise it to 8 and was not active on 2026-12-26. Exceeding the limit returns `CallDepth` | Deep composition (aggregator → AMM → Token-2022 → transfer hook) can hit the limit and revert \[Certain; re-check the feature status\] |
 | Reentrancy | Direct self-recursion (A→A) allowed; indirect (A→B→A) rejected with `ReentrancyNotAllowed` | Solana's built-in reentrancy guard. But it does *not* stop cross-instruction composition in one tx (part 6) \[Certain\] |
 | Accounts per CPI | \`MAX\_CPI\_ACCOUNT\_INFOS\` = 255; at most 16 signer seed sets (\`MAX\_SIGNERS\`), each ≤ 16 seeds | Large batched CPIs fail \[Likely\] |
 | Return data | 1024 bytes via `set_return_data` / `get_return_data`, tagged with the setting program ID | Always check the program ID returned matches the callee you expected \[Certain\] |
@@ -689,7 +689,7 @@ Security takeaways from the layout:
 
 - **Duplicates are explicit.** The same account passed twice is one buffer entry plus a dup marker; both `AccountInfo`s point to the same `RefCell` data. That's the runtime basis for duplicate-mutable-account bugs. \[Certain\]
 - **Realloc is bounded by the pre-reserved 10 KiB** per instruction (and per CPI level); total size capped at 10 MiB (`MAX_PERMITTED_DATA_LENGTH`). \[Certain\]
-- **Direct mapping / virtual address space adjustments** change how account data is mapped (no copy), so reads past `data_len` into the realloc area and pointer tricks behave differently across feature sets. Check which flags are active on mainnet before claiming a memory-level exploit. \[Likely\]
+- **Direct mapping / virtual address space adjustments** change how account data is mapped (no copy), so reads past `data_len` into the realloc area and pointer tricks behave differently across feature sets. Both flags (`virtual_address_space_adjustments`, `account_data_direct_mapping`) are active on mainnet since 24–25 November 2026; check the feature set of the tool you test with before claiming a memory-level exploit. \[Certain for activation, read 2026-12-26\]
 
 ### 7.4 Execution pipeline at a glance
 
