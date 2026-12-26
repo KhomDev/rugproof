@@ -209,7 +209,7 @@ Owns every wallet and every uninitialized account. Instructions that matter: `Cr
 
 | Instruction | Requires | Security notes |
 | --- | --- | --- |
-| `CreateAccount` | `from` signs, `to` signs (keypair or PDA via `invoke_signed`), `to` has 0 lamports and no data | Fails if `to` already holds lamports: the pre-funding DoS. Robust code does `transfer` (shortfall) + `allocate` + `assign` instead |
+| `CreateAccount` | `from` signs, `to` signs (keypair or PDA via `invoke_signed`), `to` has 0 lamports and no data | Fails if `to` already holds lamports: the pre-funding DoS. Robust code does `transfer` (shortfall) + `allocate` + `assign` instead, or uses `CreateAccountAllowPrefund` (SIMD-0312, active on mainnet since May 2026) |
 | `Transfer` | `from` signs, `from` owned by System, `from` has **no data** | You cannot `system_program::transfer` out of a PDA that holds data; the owning program must debit lamports directly |
 | `Allocate` / `Assign` | Account signs, owned by System | `Assign` is how ownership moves to your program; once moved, only your program can move it back (and only with zeroed data) |
 
@@ -743,7 +743,7 @@ The graded set is now a top-level [Exercises](#exercises) section, at the end of
 | [anza-xyz/agave](https://github.com/anza-xyz/agave) | Runtime source, part 7 |
 | [anza-xyz/sbpf](https://github.com/anza-xyz/sbpf) | The VM: verifier, interpreter, JIT |
 | [solana-program/token](https://github.com/solana-program/token) | Token program, including p-token |
-| [Solana Improvement Documents](https://github.com/solana-foundation/solana-improvement-documents) | Every runtime change (search SIMD numbers cited in this guide: 0266, 0268, 0385, 0449) |
+| [Solana Improvement Documents](https://github.com/solana-foundation/solana-improvement-documents) | Every runtime change (search SIMD numbers cited in this guide: 0266, 0268, 0312, 0385, 0449) |
 | [p-token upgrade page](https://solana.com/upgrades/p-token) | What changed in the Token program in 2026 |
 | [sealevel-attacks](https://github.com/coral-xyz/sealevel-attacks) | Canonical bug-class examples |
 | [Solana Explorer](https://explorer.solana.com) | Official explorer: programs, mints, Token-2022 extensions |
