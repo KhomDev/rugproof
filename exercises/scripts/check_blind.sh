@@ -13,6 +13,13 @@ cd "$1"
 
 fail=0
 
+if cargo test -q -p grader >/dev/null 2>&1; then
+  echo "ok: grader tests pass"
+else
+  echo "::error::grader tests failed"
+  fail=1
+fi
+
 # Prints pass or fail only if the named hidden test ran. A build error, or a
 # renamed test that matches nothing, is neither.
 verdict() {
