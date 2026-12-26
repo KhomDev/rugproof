@@ -298,7 +298,7 @@ pub struct Deposit<'info> {
 | Type | Checks on load | Use for | Watch out |
 | --- | --- | --- | --- |
 | `Account<'info, T>` | `owner == T::owner()`; 8-byte discriminator; Borsh-decodes `T` | Your own state, or external types with an Anchor wrapper | Proves *a* `T`, not *which* `T`. Needs relationship constraints |
-| `AccountLoader<'info, T>` | Owner + discriminator, checked on `load()` / `load_mut()` / `load_init()` | Large zero-copy state (section 6) | `load_init` only checks the discriminator is zero |
+| `AccountLoader<'info, T>` | Owner + discriminator when the struct loads; `load()` / `load_mut()` re-check the discriminator and size, **not** the owner | Large zero-copy state (section 6) | `load_init` only checks the discriminator is zero |
 | `LazyAccount<'info, T>` | Owner + discriminator; decodes fields only when read | Saving CU/stack on big accounts (feature `lazy-account`) | \[Likely: verify feature name in your version\] |
 | `Migration<'info, From, To>` (1.x) | Reads as `From`, writes back as `To` on exit | Upgrading an account's layout | New in 1.x |
 | `InterfaceAccount<'info, T>` | Owner ∈ allowed programs (e.g. Token or Token-2022); decodes `T` | Token accounts/mints from either token program | Extensions are not checked |
@@ -589,7 +589,7 @@ pub struct PlaceOrder<'info> {
 }
 
 pub fn place_order(ctx: Context<PlaceOrder>, price: u64, size: u64) -> Result<()> {
-    let mut book = ctx.accounts.book.load_mut()?;     // owner + discriminator checked here
+    let mut book = ctx.accounts.book.load_mut()?;     // discriminator + size re-checked; the owner was checked by try_accounts
     let i = book.count as usize;
     require!(i < book.orders.len(), MyError::BookFull);
     book.orders[i] = Order { owner: ctx.accounts.user.key(), price, size };
