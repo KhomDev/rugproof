@@ -23,7 +23,7 @@ pub struct State {
 pub enum Op {
     /// Deposit `amount` assets as one user; mints shares.
     Deposit(u64),
-    /// Redeem `shares` for assets.
+    /// Take out this many ASSETS; the vault decides how many shares that burns.
     Redeem(u64),
     /// Donate `amount` straight to the vault (no shares): the inflation setup.
     Donate(u64),
@@ -33,7 +33,8 @@ pub enum Op {
 /// invariant) only see this.
 pub trait Vault {
     fn deposit(&mut self, amount: u64) -> Result<(), &'static str>;
-    fn redeem(&mut self, shares: u64) -> Result<u64, &'static str>;
+    /// Pays out `assets` and returns the number of shares burned.
+    fn redeem(&mut self, assets: u64) -> Result<u64, &'static str>;
     fn donate(&mut self, amount: u64);
     fn state(&self) -> State;
 }
