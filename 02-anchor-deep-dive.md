@@ -1219,7 +1219,8 @@ Anchor validates accounts; it does nothing for the Rust in your handler. The sam
 | --- | --- |
 | 0.x (any) | Duplicate `mut` accounts allowed: aliasing bugs |
 | < 1.0 | Legacy on-chain IDL instructions; zero discriminators could be taken over via IDL instructions (fixed in 1.0) \[Certain per constraints docs\] |
-| < 0.30 | Old IDL format, different `close` behaviour, `ctx.bumps` was a map (`ctx.bumps.get("name")`) |
+| < 0.30 | Old IDL format, different `close` behaviour |
+| < 0.29 | `ctx.bumps` was a map (`ctx.bumps.get("name")`) |
 | Any | `overflow-checks` not set in `[profile.release]` |
 | Any | Features enabled in `Cargo.toml` (`init-if-needed`) tell you where to look |
 
