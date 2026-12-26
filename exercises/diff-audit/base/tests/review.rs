@@ -1,7 +1,8 @@
 //! Tests that run against the PATCHED `src/lib.rs`. They encode the honest
 //! behaviour (deposit/withdraw move funds and enforce signer, mint and owner).
-//! A diff that removes a check makes exactly one of these fail; that failure
-//! IS the finding. A safe diff keeps them all green.
+//! Two exploit tests already fail on the unpatched base: that is the shipped
+//! bug. A diff that removes a check makes one more fail; that failure IS the
+//! finding. A safe diff leaves the same two failing.
 extern crate vault_base as v;
 
 use v::*;
