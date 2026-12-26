@@ -675,7 +675,7 @@ for each account:
   u64 lamports
   u64 data_len
   [u8; data_len] data       // omitted under direct mapping: mapped directly instead
-  [u8; 10240] realloc space + align to 16
+  [u8; 10240] realloc space + align to 8
   u64 rent_epoch            // u64::MAX
   -- if dup --
   [u8;7] padding
