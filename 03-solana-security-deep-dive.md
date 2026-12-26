@@ -268,7 +268,7 @@ Rule of thumb for auditing: list every extension, then decide for each whether t
 
 ### 3.5 The upgradeable BPF loader (loader-v3, `BPFLoaderUpgradeab1e11111111111111111111111`)
 
-Still the default for new deployments in late 2026; loader-v4 exists and sBPFv3 deployment requirements are scheduled with Agave 4.4. \[Likely\]
+Still the loader for new deployments in late 2026. Its planned successor, loader-v4, was abandoned and never activated on mainnet; sBPFv3 programs have been deployable since June 2026. \[Certain: `feature-set/src/lib.rs` at Agave 4.4.2 and the mainnet feature accounts, read 2026-12-26\]
 
 A deployed program is **three accounts**: \[Certain\]
 
@@ -276,7 +276,7 @@ A deployed program is **three accounts**: \[Certain\]
 2. **ProgramData** account: PDA of the loader with seed = program ID; data = `ProgramData { slot, upgrade_authority_address: Option<Pubkey> }` followed by the ELF.
 3. **Buffer** account (transient): where bytecode is written in chunks before `DeployWithMaxDataLen` / `Upgrade`.
 
-Instructions: `InitializeBuffer`, `Write`, `DeployWithMaxDataLen`, `Upgrade`, `SetAuthority` / `SetAuthorityChecked`, `Close`, `ExtendProgram` (now permissionless-by-authority variants exist). \[Likely\]
+Instructions: `InitializeBuffer`, `Write`, `DeployWithMaxDataLen`, `Upgrade`, `SetAuthority` / `SetAuthorityChecked`, `Close`, `ExtendProgram` (permissionless: anyone may pay to extend a program that is not immutable, with a minimum extension size). \[Certain at Agave 4.4.2\]
 
 Security points:
 
@@ -286,7 +286,7 @@ Security points:
 - **Buffer accounts** have their own authority; a leaked buffer authority lets an attacker swap the bytecode before deploy. Verify buffers with `solana-verify` and verifiable builds.
 - **Closing a program** is permanent for that address; its program ID can never be redeployed.
 
-Source: Agave `programs/bpf_loader/src/lib.rs` (the processor for all BPF loaders, including execution entry; see part 7) and `programs/loader-v4/src/lib.rs`.
+Source: Agave `programs/bpf_loader/src/lib.rs` (the processor for all BPF loaders, including execution entry; see part 7).
 
 <a id="36-read-only-verification-explorers-and-the-cli"></a>
 ### 3.6 Read-only verification: explorers and the CLI
