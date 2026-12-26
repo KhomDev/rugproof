@@ -301,6 +301,13 @@ fn ci_exploits_verdict() {
     );
 }
 
+#[test]
+#[ignore = "run by check_blind.sh"]
+fn ci_every_attack_succeeds() {
+    let succeeded = check_exploits().err().map_or(0, |broken| broken.len());
+    assert_eq!(succeeded, exploits().len(), "an attack no longer works");
+}
+
 proptest! {
     #[test]
     fn honest_prop_pool_stays_backed(ops in proptest::collection::vec((any::<bool>(), 0u64..300), 1..30)) {
