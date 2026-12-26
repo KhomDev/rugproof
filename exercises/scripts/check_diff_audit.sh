@@ -20,13 +20,21 @@ cp "$base_src" "$backup"
 restore() { cp "$backup" "$base_src"; rm -f "$backup"; }
 trap restore EXIT
 
+# Prints pass or fail only if exactly the named test ran. A build error, or a
+# renamed test that matches nothing, is neither.
 run_test() {
-  cargo test -q --manifest-path "$manifest" --test review -- --exact "$1" >/dev/null 2>&1
+  local out
+  out="$(cargo test --manifest-path "$manifest" --test review -- --exact "$1" 2>&1)" || true
+  case "$out" in
+    *"test result: ok. 1 passed; 0 failed;"*) echo pass ;;
+    *"test result: FAILED. 0 passed; 1 failed;"*) echo fail ;;
+    *) echo not-run ;;
+  esac
 }
 
 expect() {
   local name="$1" want="$2" got
-  if run_test "$name"; then got=pass; else got=fail; fi
+  got="$(run_test "$name")"
   if [ "$got" != "$want" ]; then
     echo "::error::$name -> $got, expected $want"
     return 1
