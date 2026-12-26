@@ -232,7 +232,7 @@ What it does **not** check, and you must:
 
 - That the destination is the account *your* protocol intended (e.g. the pool vault, not an attacker's account of the same mint).
 - That `source != destination` is meaningful for your accounting (self-transfer succeeds and changes nothing).
-- Decimals: `Transfer` ignores them; `TransferChecked` takes `mint` and `decimals` and is the only form that works with Token-2022 extensions.
+- Decimals: `Transfer` ignores them; `TransferChecked` takes `mint` and `decimals`, and Token-2022 accepts nothing else for accounts with the transfer-fee, transfer-hook or pausable extension (`MintRequiredForTransfer`).
 - That an account's `owner` field (the token-level owner) relates to anything in your program. **`AccountInfo.owner` (= Token program) and `TokenAccount.owner` (= wallet or PDA) are different things**; confusing them is a classic bug.
 - `CloseAccount` requires zero balance (except native SOL), and sends lamports where the close authority says. A protocol that lets users pass a token account it later expects to exist can be griefed by closing it.
 
