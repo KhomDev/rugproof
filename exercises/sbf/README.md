@@ -20,7 +20,7 @@ cargo test -p sbf-tests          # real SBF programs in LiteSVM (needs the .so f
 | `counter_flawed` / `counter_fixed` | The stored authority is compared by key but never required to sign | The authority signs and increments | An attacker names the authority without a signature and moves the counter; the fixed build returns `MissingRequiredSignature` |
 | `vault_flawed` / `vault_fixed` | Same missing signer check on a program-owned lamport vault | The authority signs and withdraws | An attacker names the authority unsigned and drains the vault to an address they control; the fixed build rejects it |
 
-The tests fund empty accounts with **890,880 lamports**, the 0-byte rent-exempt minimum under LiteSVM's default rent. Mainnet lowered its rent in 2026, so a live cluster asks for less.
+The tests fund empty accounts with **890,880 lamports**, the original 0-byte rent-exempt minimum. Rent has been cut since, in LiteSVM 0.18.3 (650,240) and further on mainnet, so this is more than enough, not the current minimum.
 
 ## Building the SBF programs
 

@@ -8,7 +8,7 @@
 //!
 //! The custom-program path (deploying a `process_instruction` you wrote and
 //! calling it) needs SBF ELF bytes from `cargo build-sbf`; see `README.md`
-//! in this workspace for why that build is out of scope on this machine and
+//! in this workspace for why that build is a Linux path in this repo and
 //! exactly which commands to run where it is available.
 //!
 //! Local toy only: no real addresses, no network, nothing to deploy.
