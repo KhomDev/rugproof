@@ -51,7 +51,7 @@ It is **not** a secret. The salt is in the file and the answer space is a handfu
 Regenerate the key with a fresh salt. The script recovers the real pairs from the existing key and the public source, so no plaintext answer file is committed:
 
 ```bash
-python3 exercises/scripts/gen_answer_key.py --salt "$(openssl rand -hex 32)"
+python3 exercises/scripts/gen_answer_key.py --salt "$(openssl rand -hex 32)" --pad 6
 ```
 
 ## What CI proves
