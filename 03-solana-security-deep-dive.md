@@ -176,7 +176,7 @@ For each field, write one sentence of the form "this account is proven to be …
 5. **Arithmetic.** Overflow checks only if `overflow-checks = true` in the release profile (Anchor templates set it; verify `Cargo.toml`). Rounding direction, never. \[Certain\]
 6. **Order of instructions in the transaction**, flash-loan style composition, and whether the same instruction appears twice.
 7. **`/// CHECK:` comments are documentation, not code.** The compiler only checks the comment exists.
-8. **Constraint evaluation order.** Constraints run in field order, so a `constraint` that reads a field validated later in the struct sees unvalidated data. \[Likely\]
+8. **Constraint evaluation order.** All account types are checked first, then constraints run in field order. A `constraint` that reads a later field sees an account of the right type whose own constraints have not run yet ([02 §5.5](./02-anchor-deep-dive.md#55-evaluation-order)). \[Certain for Anchor 1.2.2\]
 
 ### 2.3 Exercise
 

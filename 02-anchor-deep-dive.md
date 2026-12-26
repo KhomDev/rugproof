@@ -148,7 +148,7 @@ Stage 4 is the one to audit: it is generated from your `#[derive(Accounts)]` str
 
 **3. Arguments.** The rest of the data is Borsh-decoded into a generated struct holding your handler's arguments, in order. Bad bytes fail with `InstructionDidNotDeserialize`.
 
-**4. `try_accounts`.** Generated from your Accounts struct. For each field, **in declaration order**: build the wrapper type (which runs its checks: owner, discriminator, signer, program ID…), run `init` if present, then check the field's constraints. PDA bumps found along the way go into `ctx.bumps`. Accounts beyond the declared ones are not checked; they become `ctx.remaining_accounts`.
+**4. `try_accounts`.** Generated from your Accounts struct. It works in passes, not field by field: first **every** field is loaded into its wrapper type in declaration order (which runs the type's checks: owner, discriminator, signer, program ID…), then `init` fields are created, then the remaining constraints run in declaration order (section 5.5). PDA bumps found along the way go into `ctx.bumps`. Accounts beyond the declared ones are not checked; they become `ctx.remaining_accounts`.
 
 **5. Handler.** Your function runs with a `Context`. Returning `Err` aborts.
 
@@ -461,10 +461,14 @@ Generated: if the address has 0 lamports, CPI `create_account`; if it was pre-fu
 
 ### 5.5 Evaluation order
 
-1. Fields are processed **top to bottom**.
-2. Within a field: the type loads (owner, discriminator, signer…), then `init` runs if present, then the remaining constraints.
+The generated `try_accounts` runs in passes, each **top to bottom**:
 
-Consequence: a `constraint` on field 2 that reads field 3 is reading an account that hasn't been validated yet. Order your struct so that accounts are validated before others depend on them. \[Likely in fine detail; Certain in principle. Confirm with `cargo expand`\]
+1. **Load.** Every field without `init` or `zero` becomes its wrapper type, which runs the type's checks (owner, discriminator, signer…). A nested Accounts struct runs all of its own passes here.
+2. **Create.** `init` fields run, with the constraints on those fields.
+3. **Duplicates** (1.x). The duplicate-mutable check (5.1).
+4. **Constrain.** The constraints of all other fields run; a `zero` field is loaded here.
+
+Consequence: a `constraint` on field 2 that reads field 3 sees an account whose **type** is proven but whose **own constraints** (`has_one`, `seeds`, `address`…) have not run yet. That is not a bypass by itself: if field 3's constraint fails later, the whole instruction fails. It matters when field 3 has no constraint that ties it down, or when the expression can panic or return the wrong error on an unproven account. Order your struct so that accounts are tied down before others depend on them. \[Certain for 1.2.2: `lang/syn/src/codegen/accounts/try_accounts.rs`. Confirm other versions with `cargo expand`\]
 
 ### 5.6 Reading constraints like an auditor
 
@@ -1199,7 +1203,7 @@ pub referrer: Option<Account<'info, Referrer>>,
 
 **12. Lying `/// CHECK:` comments.** "CHECK: verified in handler" — and it isn't.
 
-**13. Constraint ordering.** A `constraint` reading a field of an account validated later in the struct.
+**13. Constraint ordering.** A `constraint` reading an account that has only its type check behind it and that no other constraint ties down (5.5).
 
 **14. Missing `mut`.** Not a security bug by itself, but an instruction that "updates" state silently doesn't; look for accounting that depends on it.
 
