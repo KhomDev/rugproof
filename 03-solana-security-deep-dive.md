@@ -693,9 +693,15 @@ Security takeaways from the layout:
 
 ### 7.4 Execution pipeline at a glance
 
-&#91;embedded content: Agave execution path · 8 steps, CPI loop\]
+```text
+per transaction:  1–5 lock, validate, load  →  6–7 execute, loop over instructions
+per instruction:  8 push  →  9 loader  →  10 serialize + map  →  11 your program  →  13 return
+                  ↑                                                    │
+                  └──────────────── 12 CPI (privilege check) ──────────┘
+per transaction:  14 rent and lamport checks  →  15 commit
+```
 
-A CPI from your program re-enters at step 3 with the privilege check in front of it; everything after step 6 is the runtime re-validating what your program wrote.
+The numbers are the steps of 7.2. A CPI from your program re-enters at step 8 with the privilege check in front of it; everything from step 13 on is the runtime re-validating what your program wrote.
 
 ### 7.5 Exercises for this part
 
