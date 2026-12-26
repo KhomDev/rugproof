@@ -743,7 +743,7 @@ The graded set is now a top-level [Exercises](#exercises) section, at the end of
 | [anza-xyz/agave](https://github.com/anza-xyz/agave) | Runtime source, part 7 |
 | [anza-xyz/sbpf](https://github.com/anza-xyz/sbpf) | The VM: verifier, interpreter, JIT |
 | [solana-program/token](https://github.com/solana-program/token) | Token program, including p-token |
-| [Solana Improvement Documents](https://github.com/solana-foundation/solana-improvement-documents) | Every runtime change (search SIMD numbers cited in this guide: 0266, 0268, 0433, 0449) |
+| [Solana Improvement Documents](https://github.com/solana-foundation/solana-improvement-documents) | Every runtime change (search SIMD numbers cited in this guide: 0266, 0268, 0385, 0449) |
 | [p-token upgrade page](https://solana.com/upgrades/p-token) | What changed in the Token program in 2026 |
 | [sealevel-attacks](https://github.com/coral-xyz/sealevel-attacks) | Canonical bug-class examples |
 | [Solana Explorer](https://explorer.solana.com) | Official explorer: programs, mints, Token-2022 extensions |
