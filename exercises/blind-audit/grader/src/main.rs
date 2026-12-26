@@ -392,10 +392,9 @@ fn main() -> ExitCode {
         let missed = max - accepted;
         println!("  total planted     : {max}");
         println!("  missed (total)    : {missed}");
-    }
-
-    if score == max && false_positives.is_empty() {
-        println!("\nPerfect: every planted bug found, no false positives.");
+        if score == max {
+            println!("\nPerfect: every planted bug found, no false positives.");
+        }
     }
     ExitCode::SUCCESS
 }
