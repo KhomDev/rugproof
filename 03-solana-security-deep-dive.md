@@ -69,7 +69,7 @@ The address is **not** stored in the account; it is the key that indexes it. Two
 
 ### 1.2 The runtime's ownership rules
 
-Agave enforces these rules at the moment of every write: each mutation goes through \`BorrowedAccount\` methods in \`transaction-context\` (\`set\_data\`, \`set\_lamports\`, \`set\_owner\`), and after an sBPF program returns, \`deserialize\_parameters\` replays its changes through those same checks. Older validators diffed pre- and post-state; the rules are the same. These are the only guarantees you get for free: \[Certain\]
+Agave enforces these rules at the moment of every write: each mutation goes through `BorrowedAccount` methods in `transaction-context` (`set_data`, `set_lamports`, `set_owner`), and after an sBPF program returns, `deserialize_parameters` replays its changes through those same checks. Older validators diffed pre- and post-state; the rules are the same. These are the only guarantees you get for free: \[Certain\]
 
 1. Only the **owner** program may change `data`.
 2. Only the **owner** may *decrease* `lamports`. Any program may *increase* lamports of a writable account.
@@ -398,7 +398,7 @@ Consequences:
 | --- | --- | --- |
 | CPI depth | 4 nested CPIs below the top-level instruction on mainnet. The `raise_cpi_nesting_limit_to_8` feature (SIMD-0268) would raise it to 8 and was not active on 2026-12-26. Exceeding the limit returns `CallDepth` | Deep composition (aggregator → AMM → Token-2022 → transfer hook) can hit the limit and revert \[Certain; re-check the feature status\] |
 | Reentrancy | Direct self-recursion (A→A) allowed; indirect (A→B→A) rejected with `ReentrancyNotAllowed` | Solana's built-in reentrancy guard. But it does *not* stop cross-instruction composition in one tx (part 6) \[Certain\] |
-| Accounts per CPI | \`MAX\_CPI\_ACCOUNT\_INFOS\` = 255; at most 16 signer seed sets (\`MAX\_SIGNERS\`), each ≤ 16 seeds | Large batched CPIs fail \[Likely\] |
+| Accounts per CPI | `MAX_CPI_ACCOUNT_INFOS` = 255; at most 16 signer seed sets (`MAX_SIGNERS`), each ≤ 16 seeds | Large batched CPIs fail \[Likely\] |
 | Return data | 1024 bytes via `set_return_data` / `get_return_data`, tagged with the setting program ID | Always check the program ID returned matches the callee you expected \[Certain\] |
 | Compute | Callee consumes from the same transaction budget | A hostile callee (e.g. a transfer hook) can burn CU to DoS your instruction |
 
