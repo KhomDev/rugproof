@@ -148,7 +148,7 @@ A transaction carries: signatures, a message header, `account_keys`, a recent bl
 
 - The **same account can appear more than once** in an instruction's account list. Programs that take `from` and `to` without checking they differ get self-transfer bugs, and anything that holds two mutable references to the same data must handle aliasing. \[Certain\]
 - **Address Lookup Tables** (v0 transactions) let a transaction reference up to 256 accounts by index into an on-chain table. Lookup-table accounts can never be signers. \[Certain\]
-- Transaction size limit is 1232 bytes. This is why protocols push complexity into `remaining_accounts` and multi-instruction flows, which creates its own bugs. \[Certain\]
+- Legacy and v0 transactions are limited to 1232 bytes; v1 transactions (SIMD-0385, active on mainnet since September 2026) allow 4096. The small limit is why protocols push complexity into `remaining_accounts` and multi-instruction flows, which creates its own bugs. \[Certain\]
 - **Instruction introspection**: the Instructions sysvar lets a program read the other instructions in its transaction. Used for flash-loan repayment checks and ed25519/secp256k1 signature verification; misused in signature-verification bugs (part 6). \[Certain\]
 
 ### 1.7 Mental model to keep
