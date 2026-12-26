@@ -16,6 +16,7 @@ const POOL_A_TA: Pubkey = Pubkey::new_from_byte(0x20);
 const POOL_B_TA: Pubkey = Pubkey::new_from_byte(0x21);
 const ALICE_TA: Pubkey = Pubkey::new_from_byte(0x22);
 const MALLORY_TA: Pubkey = Pubkey::new_from_byte(0x23);
+const MALLORY_SECOND_TA: Pubkey = Pubkey::new_from_byte(0x24);
 const ALICE_DEPOSIT: u64 = 10_000;
 const MALLORY_FUNDS: u64 = 50;
 const ALICE_STAKE_A: u64 = 1_000;
@@ -225,6 +226,10 @@ fn exploits() -> Vec<Exploit> {
             "exploit_unstakes_from_another_pool",
             exploit_unstakes_from_another_pool,
         ),
+        (
+            "exploit_stakes_into_an_account_that_is_not_the_pools",
+            exploit_stakes_into_own_account,
+        ),
     ]
 }
 
@@ -274,6 +279,31 @@ fn exploit_unstakes_from_another_pool() -> bool {
         MALLORY_FUNDS,
     );
     p.b_ta.state.amount < b_before || p.mallory_ta.state.amount > 0
+}
+
+fn exploit_stakes_into_own_account() -> bool {
+    let mut w = world();
+    let mut second = tai(MALLORY_SECOND_TA, MALLORY, 0);
+    let _ = stake(
+        &w.programs,
+        &mut w.pool,
+        &signer(MALLORY),
+        &mut w.mallory_ta,
+        &mut second,
+        &TOKEN_PROGRAM_ID,
+        MALLORY_FUNDS,
+    );
+    let _ = unstake(
+        &w.programs,
+        &mut w.pool,
+        &signer(MALLORY),
+        &mut w.pool_ta,
+        &mut w.mallory_ta,
+        &TOKEN_PROGRAM_ID,
+        MALLORY_FUNDS,
+    );
+    w.mallory_ta.state.amount + second.state.amount > MALLORY_FUNDS
+        && w.pool_ta.state.amount < ALICE_STAKE_A
 }
 
 /// Does this crate resist every attack?
