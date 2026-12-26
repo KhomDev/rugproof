@@ -397,6 +397,31 @@ fn l3_3_rewards_split_pro_rata() {
 }
 
 #[test]
+fn l3_3_changing_a_stake_pays_what_was_pending() {
+    let mut pool = Pool::default();
+    let mut a = staker(ADMIN);
+    assert_eq!(stake(&mut pool, &mut a, &signer(ADMIN), 100), Ok(0));
+    distribute(&mut pool, 500).unwrap();
+    assert_eq!(
+        stake(&mut pool, &mut a, &signer(ADMIN), 100),
+        Ok(500),
+        "staking more must not swallow the pending rewards"
+    );
+    assert_eq!(pending(&pool, &a), Ok(0));
+    distribute(&mut pool, 400).unwrap();
+    assert_eq!(
+        unstake(&mut pool, &mut a, &signer(ADMIN), 50),
+        Ok((400, 50))
+    );
+    distribute(&mut pool, 300).unwrap();
+    assert_eq!(
+        pending(&pool, &a),
+        Ok(300),
+        "a partial unstake keeps earning on what is left"
+    );
+}
+
+#[test]
 fn l3_3_staking_rejections() {
     let mut pool = Pool::default();
     let mut a = staker(ADMIN);

@@ -29,7 +29,7 @@ The functions you edit are in `starter/src/lib.rs`. The full test suite is in [`
 | 3.2 | `set_fee` | `has_one = admin`, `Signer`, `bump = config.bump` |
 | 3.3 | `distribute`, `pending`, `stake`, `unstake` | the staking pool from the guide's exercises 2–8, MasterChef-style reward accounting |
 
-The suite in [`starter/tests/exercises.rs`](./starter/tests/exercises.rs) has 19 tests. One property test, `prop_pool_is_solvent`, runs random stake / unstake / distribute sequences and checks the pool never pays more rewards than it received. It caught a real 1-unit over-payment in the textbook "round everything down" version, which is why `reward_debt` rounds **up**. Read the doc comment on `pending`.
+The suite in [`starter/tests/exercises.rs`](./starter/tests/exercises.rs) has 20 tests. One property test, `prop_pool_is_solvent`, runs random stake / unstake / distribute sequences and checks the pool never pays more rewards than it received. It caught a real 1-unit over-payment in the textbook "round everything down" version, which is why `reward_debt` rounds **up**. Read the doc comment on `pending`.
 
 ## Task cards
 
