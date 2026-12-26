@@ -361,7 +361,7 @@ pub fn initialize_config(
         return Err(AnchorError::ConstraintSigner);
     }
     let bump = check_seeds(&[CONFIG_SEED], &config.key, program_id)?;
-    if config.owner != SYSTEM_PROGRAM_ID || config.data.iter().any(|&b| b != 0) {
+    if config.owner != SYSTEM_PROGRAM_ID || !config.data.is_empty() {
         return Err(AnchorError::AccountAlreadyInUse);
     }
     if fee_bps > MAX_FEE_BPS {

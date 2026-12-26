@@ -305,6 +305,18 @@ fn l3_1_initialize_rejections_leave_state_unchanged() {
         1,
         AnchorError::AccountAlreadyInUse,
     );
+    // Each way of being "in use" is enough on its own.
+    let mut allocated = empty_config();
+    allocated.data = vec![0; CONFIG_SPACE];
+    check(
+        allocated,
+        signer(ADMIN),
+        1,
+        AnchorError::AccountAlreadyInUse,
+    );
+    let mut foreign = empty_config();
+    foreign.owner = MALLORY;
+    check(foreign, signer(ADMIN), 1, AnchorError::AccountAlreadyInUse);
     assert!(initialize_config(&PROGRAM, &mut empty_config(), &signer(ADMIN), MAX_FEE_BPS).is_ok());
 }
 
