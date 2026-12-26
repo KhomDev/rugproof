@@ -308,8 +308,8 @@ Each term below gets a one-line meaning and the code you'll see it in. Client-si
 | Bump | The extra seed byte that pushes a PDA off the curve | `u8`, Anchor `ctx.bumps.vault` |
 | CPI | One program calling another | `invoke`, `invoke_signed`, Anchor `CpiContext` |
 | Sysvar | Special read-only accounts with cluster data | `Clock::get()?`, `Rent::get()?`, Instructions sysvar |
-| Slot / epoch | \~400 ms block slot; epoch ≈ 2 days of slots | `Clock::get()?.slot`, `.unix_timestamp` |
-| Blockhash | Recent hash a tx must include; expires after \~150 slots | client: `getLatestBlockhash` |
+| Slot / epoch | Block slot, long \~400 ms and cut to 200 ms by feature gates in 2026; an epoch is 432,000 slots, now about a day | `Clock::get()?.slot`, `.unix_timestamp` |
+| Blockhash | Recent hash a tx must include; expires after 150 blocks (\~30 s at 200 ms slots) | client: `getLatestBlockhash` |
 | Compute units (CU) | Gas-like execution budget; 200k per ix default, 1.4M per tx max | `ComputeBudgetInstruction::set_compute_unit_limit` |
 | Entrypoint | The function the runtime calls in your program | `entrypoint!(process_instruction)` |
 | Discriminator | Bytes at the start of data that say which type/instruction this is | Anchor: first 8 bytes of `sha256("account:Name")` |
