@@ -93,6 +93,11 @@ fn l1_3_require_signer() {
         require_signer(&wallet(ALICE, 0)),
         Err(ProgramError::MissingRequiredSignature)
     );
+    assert_eq!(
+        require_signer(&wallet(ALICE, 0).writable()),
+        Err(ProgramError::MissingRequiredSignature),
+        "writable is not signed"
+    );
 }
 
 // ---- Level 2 -------------------------------------------------------------
@@ -166,6 +171,10 @@ fn l2_3_runtime_rules_reject_each_violation() {
     assert!(
         is_violation(viol(&|a| a[0].lamports += 1)),
         "minting lamports"
+    );
+    assert!(
+        is_violation(viol(&|a| a[0].lamports -= 1)),
+        "burning our own lamports"
     );
     assert!(
         is_violation(viol(&|a| {
