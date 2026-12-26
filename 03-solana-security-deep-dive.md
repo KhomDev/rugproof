@@ -115,7 +115,7 @@ When a client builds the message, a key listed several times gets the **union** 
 
 ### 1.4 Rent
 
-Storage costs lamports. Since rent collection was disabled for new accounts, every new account must be **rent-exempt**: hold at least `Rent::minimum_balance(data_len)` lamports, roughly 0.00089 SOL base + \~0.00000696 SOL per byte at historical parameters. \[Likely; check `Rent::default()` and any SIMD changing rent price\]
+Storage costs lamports. Since rent collection was disabled for new accounts, every new account must be **rent-exempt**: hold at least `Rent::minimum_balance(data_len)` lamports. The formula is `(128 + data_len) × price per byte`. The price was 6,960 lamports for years (890,880 for an empty account, 2,039,280 for a token account); feature gates cut it in steps during 2026, to 2,575 lamports in December (329,600 and 754,475), and further cuts are written but not active. Never hard-code it: read `Rent::get()`. \[Certain: mainnet Rent sysvar, read 2026-12-26\]
 
 Security-relevant consequences:
 
